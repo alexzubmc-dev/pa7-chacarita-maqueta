@@ -1,0 +1,38 @@
+RUEDA - secuenciador circular de batería para FL Studio (Windows 64 bits, VST3)
+
+INSTALAR
+1. Copia la carpeta "Rueda.vst3" completa a:
+      C:\Program Files\Common Files\VST3
+   (Windows va a pedir permiso de administrador.)
+2. En FL Studio: Options > File settings > Manage plugins. Marca "Verify plugins"
+   y aprieta "Find installed plugins" (en algunas versiones, "Find plugins").
+3. En el Browser queda en Plugin database > Installed > Generators > New.
+   Arrastra "Rueda" al Channel Rack.
+
+USAR
+- Dale play a FL: la rueda toca sola, pegada al tempo del proyecto.
+  Para que el DnB suene como en el video, pon el proyecto a 174 BPM.
+- PROBAR la hace sonar sin darle play a FL.
+- SECUENCIADOR la enciende o apaga. Se puede automatizar para que toque solo
+  en ciertas partes de la canción.
+- Pestañas 1 a 4: muestran y editan una capa. TODO: las muestra juntas.
+- En el círculo (con una capa elegida) o en la grilla: clic enciende o apaga.
+- Velocidad de un golpe: rueda del mouse sobre la celda, o clic derecho y
+  arrastrar hacia arriba o abajo.
+- M silencia la pista, S la deja sola.
+- Doble clic en una perilla la vuelve a su valor inicial.
+- CAMBIAR RITMO trae DnB, house, dembow, boom bap, UK garage y uno vacío.
+  Ojo: reemplaza el patrón que tengas.
+
+USAR TUS PROPIOS SONIDOS (FPC u otro plugin)
+Opción A, la más simple: arrastra "ARRASTRA EL .MID A FL" al Channel Rack o al
+  Piano roll. Son 4 compases. Con un clic lo guardas como archivo.
+  Después apaga SECUENCIADOR para que no suene doble.
+Opción B, en vivo: apaga SONIDO. En los ajustes del wrapper de Rueda (engranaje)
+  elige un número en "Output port", y pon ese mismo número en "Input port" del
+  wrapper del otro plugin.
+Notas que manda: kick 36, snare 38, hat 42, ghost 38 suave. Se cambian con la
+perilla NOTA MIDI de cada capa.
+
+SI SE QUEDA MUDA
+En los ajustes del wrapper (engranaje), desactiva "Allow smart disable".
