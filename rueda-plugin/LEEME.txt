@@ -1,4 +1,9 @@
-RUEDA - secuenciador circular de batería para FL Studio (Windows 64 bits, VST3)
+RUEDA 1.1 - secuenciador circular de batería y acordes para FL Studio
+(Windows 64 bits, VST3)
+
+SI YA TENÍAS LA VERSIÓN ANTERIOR
+Cierra FL Studio y reemplaza la carpeta "Rueda.vst3" por esta. Tus proyectos se
+abren igual que antes: los acordes vienen apagados.
 
 INSTALAR
 1. Copia la carpeta "Rueda.vst3" completa a:
@@ -24,15 +29,33 @@ USAR
 - CAMBIAR RITMO trae DnB, house, dembow, boom bap, UK garage y uno vacío.
   Ojo: reemplaza el patrón que tengas.
 
+ACORDES Y ESPEJO (pestaña 6)
+- Las 12 notas van en círculo y cada acorde es un triángulo.
+  Verde menta = mayor (alegre). Lavanda = menor (triste).
+- APAGADOS / ENCENDIDOS: enciende los acordes. Tocan junto con la batería, uno
+  por compás, y dan la vuelta cada 4 compases.
+- ESPEJO: da vuelta los triángulos. Los alegres se vuelven tristes y al revés.
+  Se puede automatizar en FL (por ejemplo, encenderlo solo en el puente).
+- EJE: ACORDE: cada acorde cambia en su lugar. C pasa a Cm.
+  EJE: TONALIDAD: gira toda la progresión según la tonalidad que elijas.
+  En C: C pasa a Cm, G a Fm, F a Gm, Am a Eb.
+- Para cambiar un acorde: elige su compás y haz clic en una nota del círculo.
+  MAYOR / MENOR lo cambia de tipo. Clic derecho en el compás lo silencia.
+- GOLPES: los pasos en que suena el acorde. La rueda del mouse cambia la fuerza.
+- CAMBIAR ACORDES trae 5 progresiones. Reemplaza las que tengas.
+- Las notas se nombran con bemoles, salvo F#. Eb es lo mismo que D#.
+
 USAR TUS PROPIOS SONIDOS (FPC u otro plugin)
 Opción A, la más simple: arrastra "ARRASTRA EL .MID A FL" al Channel Rack o al
   Piano roll. Son 4 compases. Con un clic lo guardas como archivo.
+  En la pestaña ACORDES el .mid trae los acordes; en las otras, la batería.
   Después apaga SECUENCIADOR para que no suene doble.
 Opción B, en vivo: apaga SONIDO. En los ajustes del wrapper de Rueda (engranaje)
   elige un número en "Output port", y pon ese mismo número en "Input port" del
-  wrapper del otro plugin.
+  wrapper del otro plugin. Con el botón MIDI elige RITMO o ACORDES según a qué
+  instrumento vaya: con TODO, el bajo de los acordes puede disparar el kick.
 Notas que manda: kick 36, snare 38, hat 42, ghost 38 suave. Se cambian con la
-perilla NOTA MIDI de cada capa.
+perilla NOTA MIDI de cada capa. El ritmo va por el canal 1, los acordes por el 2.
 
 SI SE QUEDA MUDA
 En los ajustes del wrapper (engranaje), desactiva "Allow smart disable".

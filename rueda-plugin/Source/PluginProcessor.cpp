@@ -20,6 +20,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout RuedaProcessor::createLayout
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "swing", 1 }, "Swing", NormalisableRange<float> (0.0f, 1.0f), 0.0f, percent));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "master", 1 }, "Volumen", NormalisableRange<float> (-36.0f, 6.0f, 0.1f, 2.0f), 0.0f, decibels));
 
+    StringArray keys;
+    for (int i = 0; i < 12; ++i)
+        keys.add (noteName (i));
+    const auto steps = AudioParameterFloatAttributes().withStringFromValueFunction (
+        [] (float v, int) { return String (v, 1) + " pasos"; });
+    // Apagados por defecto: los proyectos guardados con la versión anterior suenan igual.
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "chords", 1 }, "Acordes", false));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "mirror", 1 }, "Espejo", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "mirror_axis", 1 }, "Eje del espejo", StringArray { "Cada acorde", "Tonalidad" }, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "key", 1 }, "Tonalidad", keys, 0));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "chord_level", 1 }, "Acordes nivel", NormalisableRange<float> (0.0f, 1.25f), 1.0f, percent));
+    layout.add (std::make_unique<AudioParameterInt> (ParameterID { "chord_octave", 1 }, "Acordes octava", -1, 2, 0));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "chord_gate", 1 }, "Acordes largo", NormalisableRange<float> (0.5f, 16.0f, 0.5f, 0.5f), 3.0f, steps));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "chord_bright", 1 }, "Acordes brillo", NormalisableRange<float> (0.0f, 1.0f), 0.5f, percent));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "midi_part", 1 }, utf8 ("Qué manda por MIDI"), StringArray { "Todo", "Ritmo", "Acordes" }, 0));
+
     for (const auto& t : tracks)
     {
         const String id (t.id), name (t.name);
@@ -46,6 +62,20 @@ RuedaProcessor::RuedaProcessor()
         for (int s = 0; s < numSteps; ++s)
             pattern[(size_t) t][(size_t) s].store (presetVelocity (presets()[0], t, s));
     }
+    for (int c = 0; c < numChords; ++c)
+        chords[(size_t) c].store (progressions()[0].chords[(size_t) c].root + (progressions()[0].chords[(size_t) c].minor ? 12 : 0));
+    for (int s = 0; s < numSteps; ++s)
+        chordSteps[(size_t) s].store (defaultChordSteps[s] == '.' ? 0.0f : (float) (defaultChordSteps[s] - '0') / 9.0f);
+
+    chordsParam = params.getRawParameterValue ("chords");
+    mirrorParam = params.getRawParameterValue ("mirror");
+    axisParam = params.getRawParameterValue ("mirror_axis");
+    keyParam = params.getRawParameterValue ("key");
+    chordLevelParam = params.getRawParameterValue ("chord_level");
+    chordOctaveParam = params.getRawParameterValue ("chord_octave");
+    chordGateParam = params.getRawParameterValue ("chord_gate");
+    chordBrightParam = params.getRawParameterValue ("chord_bright");
+    midiPartParam = params.getRawParameterValue ("midi_part");
     runParam = params.getRawParameterValue ("run");
     soundParam = params.getRawParameterValue ("sound");
     midiParam = params.getRawParameterValue ("midi");
@@ -63,6 +93,12 @@ void RuedaProcessor::prepareToPlay (double sampleRate, int)
 {
     sampleRateHz = sampleRate;
     synth.prepare (sampleRate);
+    chordSynth.prepare (sampleRate);
+    wasActive = false;
+    chordLevel.reset (sampleRate, 0.02);
+    chordLevel.setCurrentAndTargetValue (chordLevelParam->load());
+    chordBright.reset (sampleRate, 0.02);
+    chordBright.setCurrentAndTargetValue (chordBrightParam->load());
     clock.reset();
     pendingOffs.fill ({});
     for (int t = 0; t < numTracks; ++t)
@@ -87,7 +123,7 @@ bool RuedaProcessor::isAudible (int track) const
 void RuedaProcessor::addHit (int offset, int track, float velocity)
 {
     if (numHits < (int) hits.size())
-        hits[(size_t) numHits++] = { offset, track, velocity };
+        hits[(size_t) numHits++] = { offset, track, velocity, {}, 0 };
 }
 
 void RuedaProcessor::collectIncomingNotes (const juce::MidiBuffer& midi)
@@ -115,20 +151,20 @@ void RuedaProcessor::flushNoteOffs (juce::MidiBuffer& midi, int upToOffset)
     for (auto& off : pendingOffs)
         if (off.note >= 0 && off.samplesLeft <= upToOffset)
         {
-            midi.addEvent (juce::MidiMessage::noteOff (1, off.note), off.samplesLeft);
+            midi.addEvent (juce::MidiMessage::noteOff (off.channel, off.note), off.samplesLeft);
             off.note = -1;
         }
 }
 
-void RuedaProcessor::sendNote (juce::MidiBuffer& midi, int note, float velocity, int offset, int gate)
+void RuedaProcessor::sendNote (juce::MidiBuffer& midi, int channel, int note, float velocity, int offset, int gate)
 {
     flushNoteOffs (midi, offset);
     PendingOff* slot = nullptr;
     for (auto& off : pendingOffs)
     {
-        if (off.note == note)
+        if (off.note == note && off.channel == channel)
         {
-            midi.addEvent (juce::MidiMessage::noteOff (1, note), offset);
+            midi.addEvent (juce::MidiMessage::noteOff (channel, note), offset);
             off.note = -1;
         }
         if (off.note < 0 && slot == nullptr)
@@ -137,18 +173,34 @@ void RuedaProcessor::sendNote (juce::MidiBuffer& midi, int note, float velocity,
     if (slot == nullptr)
         return;
 
-    midi.addEvent (juce::MidiMessage::noteOn (1, note, velocity), offset);
-    *slot = { note, offset + juce::jmax (1, gate) };
+    midi.addEvent (juce::MidiMessage::noteOn (channel, note, velocity), offset);
+    *slot = { note, offset + juce::jmax (1, gate), channel };
 }
 
-void RuedaProcessor::endAllNotes (juce::MidiBuffer& midi)
+void RuedaProcessor::endNotes (juce::MidiBuffer& midi, int channel, int offset)
 {
+    flushNoteOffs (midi, offset);
     for (auto& off : pendingOffs)
-        if (off.note >= 0)
+        if (off.note >= 0 && (channel == 0 || off.channel == channel))
         {
-            midi.addEvent (juce::MidiMessage::noteOff (1, off.note), 0);
+            midi.addEvent (juce::MidiMessage::noteOff (off.channel, off.note), offset);
             off.note = -1;
         }
+}
+
+void RuedaProcessor::playChord (juce::MidiBuffer& midi, int slot, float velocity, int offset, int gate, bool sendMidi)
+{
+    const auto chord = getSoundingChord (slot);
+    if (! chord.on || numHits >= (int) hits.size())
+        return;
+
+    const auto notes = voicing (chord, juce::roundToInt (chordOctaveParam->load()));
+    hits[(size_t) numHits++] = { offset, numTracks, velocity, notes, gate };
+    if (! sendMidi)
+        return;
+    endNotes (midi, chordChannel, offset); // un acorde corta al anterior
+    for (const int note : notes)
+        sendNote (midi, chordChannel, note, velocity, offset, gate);
 }
 
 void RuedaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -199,11 +251,19 @@ void RuedaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
     if (active)
     {
-        const bool sendMidi = midiParam->load() > 0.5f;
+        const int part = juce::roundToInt (midiPartParam->load());
+        const bool midiOn = midiParam->load() > 0.5f, sendMidi = midiOn && part != 2, sendChords = midiOn && part != 1;
+        const bool playChords = chordsAudible();
+        const int chordGate = (int) (chordGateParam->load() * 0.25 / ppqPerSample);
         const int gate = (int) (0.125 / ppqPerSample); // medio paso
 
-        clock.process (ppq, ppqPerSample, numSamples, swingParam->load(), [&] (int step, int offset)
+        clock.process (ppq, ppqPerSample, numSamples, swingParam->load(), [&] (int step, int offset, juce::int64 bar)
         {
+            const int slot = (int) (((bar % numChords) + numChords) % numChords);
+            playingChord.store (slot);
+            if (const float v = getChordStep (step); playChords && v > 0.0f)
+                playChord (midi, slot, v, offset, chordGate, sendChords);
+
             std::array<float, numTracks> velocity {};
             for (int t = 0; t < numTracks; ++t)
                 if (isAudible (t))
@@ -217,7 +277,7 @@ void RuedaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
                 addHit (offset, t, v);
                 if (sendMidi && ! isMaskedByLouderTrack (t, velocity))
-                    sendNote (midi, noteFor (t), v, offset, gate);
+                    sendNote (midi, drumChannel, noteFor (t), v, offset, gate);
             }
         });
 
@@ -227,9 +287,19 @@ void RuedaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     else
     {
         clock.reset();
-        endAllNotes (midi);
+        if (wasActive)
+        {
+            endNotes (midi, 0, 0);
+            chordSynth.release();
+        }
         playPosition.store (-1.0f);
+        playingChord.store (-1);
     }
+    wasActive = active;
+
+    // Escuchar un acorde al elegirlo, solo si no está sonando la secuencia de acordes.
+    if (const int slot = auditionSlot.exchange (-1); slot >= 0 && ! (active && chordsAudible()))
+        playChord (midi, slot, 0.85f, 0, (int) (0.7 * sampleRateHz), midiParam->load() > 0.5f && juce::roundToInt (midiPartParam->load()) != 1);
 
     flushNoteOffs (midi, numSamples - 1);
     for (auto& off : pendingOffs)
@@ -265,20 +335,29 @@ void RuedaProcessor::render (juce::AudioBuffer<float>& buffer)
     master.setTargetValue (juce::Decibels::decibelsToGain (masterParam->load()));
 
     constexpr float headroom = 0.58f; // deja unos 3 dB libres con el ritmo completo
+    chordLevel.setTargetValue (chordLevelParam->load());
+    chordBright.setTargetValue (chordBrightParam->load());
     int nextHit = 0;
     for (int i = 0; i < buffer.getNumSamples(); ++i)
     {
         for (; nextHit < numHits && hits[(size_t) nextHit].offset <= i; ++nextHit)
         {
             const auto& hit = hits[(size_t) nextHit];
+            if (! soundOn)
+                continue;
+            if (hit.track == numTracks)
+            {
+                chordSynth.trigger (hit.notes, hit.velocity, hit.gate);
+                continue;
+            }
             const auto& p = trackParams[(size_t) hit.track];
-            if (soundOn)
-                synth.trigger (hit.track, hit.velocity, p.tune->load(), p.decay->load());
+                            synth.trigger (hit.track, hit.velocity, p.tune->load(), p.decay->load());
         }
 
         float mix = 0.0f;
         for (int t = 0; t < numTracks; ++t)
             mix += synth.next (t) * levels[(size_t) t].getNextValue();
+        mix += chordSynth.next (chordBright.getNextValue()) * chordLevel.getNextValue();
         mix *= headroom * master.getNextValue();
 
         // Limitador suave: transparente bajo -3 dB y nunca pasa de 0 dBFS.
@@ -324,7 +403,45 @@ bool RuedaProcessor::rowMatchesPreset (int track) const
     return true;
 }
 
-juce::MidiFile RuedaProcessor::createMidiFile (int bars) const
+Chord RuedaProcessor::getChord (int slot) const
+{
+    const int v = chords[(size_t) slot].load();
+    return { v % 12, (v / 12) % 2 == 1, v < 24 };
+}
+
+Chord RuedaProcessor::getSoundingChord (int slot) const
+{
+    const auto chord = getChord (slot);
+    return mirrorParam->load() > 0.5f ? mirrored (chord, getAxis(), getKey()) : chord;
+}
+
+void RuedaProcessor::setChord (int slot, Chord c)
+{
+    chords[(size_t) slot].store (c.root + (c.minor ? 12 : 0) + (c.on ? 0 : 24));
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void RuedaProcessor::loadProgression (int index)
+{
+    for (int c = 0; c < numChords; ++c)
+        setChord (c, progressions()[(size_t) index].chords[(size_t) c]);
+}
+
+void RuedaProcessor::setChordStep (int step, float velocity)
+{
+    chordSteps[(size_t) step].store (juce::jlimit (0.0f, 1.0f, velocity));
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+bool RuedaProcessor::chordsAudible() const
+{
+    for (const auto& p : trackParams)
+        if (p.solo->load() > 0.5f)
+            return false;
+    return chordsParam->load() > 0.5f;
+}
+
+juce::MidiFile RuedaProcessor::createMidiFile (int bars, Part part) const
 {
     constexpr int ticks = 960;
     const int suggested = presets()[(size_t) presetIndex.load()].bpm;
@@ -337,7 +454,28 @@ juce::MidiFile RuedaProcessor::createMidiFile (int bars) const
     notes.addEvent (juce::MidiMessage::timeSignatureMetaEvent (4, 4));
     notes.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60000000.0 / bpm)));
 
-    for (int bar = 0; bar < bars; ++bar)
+    if (part == Part::chords)
+    {
+        struct Event { double start; int slot; float velocity; };
+        std::vector<Event> events;
+        for (int bar = 0; bar < bars; ++bar)
+            for (int step = 0; step < numSteps; ++step)
+                if (const float v = getChordStep (step); v > 0.0f && getChord (bar % numChords).on)
+                    events.push_back ({ std::round ((bar * 4.0 + step * 0.25 + swingOffset (step, swing)) * ticks), bar % numChords, v });
+
+        for (size_t i = 0; i < events.size(); ++i)
+        {
+            const double limit = i + 1 < events.size() ? events[i + 1].start : bars * 4.0 * ticks;
+            const double end = juce::jmin (limit, events[i].start + std::round (chordGateParam->load() * 0.25 * ticks));
+            for (const int note : voicing (getSoundingChord (events[i].slot), juce::roundToInt (chordOctaveParam->load())))
+            {
+                notes.addEvent (juce::MidiMessage::noteOn (1, note, events[i].velocity), events[i].start);
+                notes.addEvent (juce::MidiMessage::noteOff (1, note), end);
+            }
+        }
+    }
+
+    for (int bar = 0; bar < bars && part == Part::drums; ++bar)
         for (int step = 0; step < numSteps; ++step)
         {
             std::array<float, numTracks> velocity {};
@@ -380,6 +518,14 @@ void RuedaProcessor::getStateInformation (juce::MemoryBlock& destination)
         steps.setProperty (tracks[(size_t) t].id, row.joinIntoString (" "), nullptr);
     }
 
+    juce::StringArray chordRow, stepRow;
+    for (const auto& c : chords)
+        chordRow.add (juce::String (c.load()));
+    for (int s = 0; s < numSteps; ++s)
+        stepRow.add (juce::String (getChordStep (s), 3));
+    steps.setProperty ("chords", chordRow.joinIntoString (" "), nullptr);
+    steps.setProperty ("chord_steps", stepRow.joinIntoString (" "), nullptr);
+
     if (const auto xml = state.createXml())
         copyXmlToBinary (*xml, destination);
 }
@@ -399,12 +545,19 @@ void RuedaProcessor::setStateInformation (const void* data, int size)
             pattern[(size_t) t][(size_t) s].store (juce::jlimit (0.0f, 1.0f, row[s].getFloatValue()));
     }
 
+    const auto chordRow = juce::StringArray::fromTokens (steps.getProperty ("chords").toString(), " ", "");
+    for (int c = 0; c < numChords && chordRow.size() == numChords; ++c)
+        chords[(size_t) c].store (juce::jlimit (0, 47, chordRow[c].getIntValue()));
+    const auto stepRow = juce::StringArray::fromTokens (steps.getProperty ("chord_steps").toString(), " ", "");
+    for (int s = 0; s < numSteps && stepRow.size() == numSteps; ++s)
+        chordSteps[(size_t) s].store (juce::jlimit (0.0f, 1.0f, stepRow[s].getFloatValue()));
+
     const auto presetName = state.getProperty ("preset").toString();
     for (size_t i = 0; i < presets().size(); ++i)
         if (presetName == utf8 (presets()[i].name))
             presetIndex.store ((int) i);
 
-    selectedTab.store (juce::jlimit (0, (int) numTracks, (int) state.getProperty ("tab", (int) numTracks)));
+    selectedTab.store (juce::jlimit (0, chordTab, (int) state.getProperty ("tab", (int) numTracks)));
     uiScale.store (juce::jlimit (0.7f, 2.0f, (float) state.getProperty ("scale", 1.0f)));
     params.replaceState (state);
 }

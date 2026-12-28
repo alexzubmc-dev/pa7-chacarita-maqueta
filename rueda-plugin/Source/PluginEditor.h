@@ -25,10 +25,15 @@ struct ViewState
 {
     std::array<std::array<float, numSteps>, numTracks> steps {};
     std::array<bool, numTracks> mute {}, solo {}, audible {};
-    int tab = numTracks, preset = 0, bpm = 0;
+    std::array<Chord, numChords> chords {}, sounding {};
+    std::array<float, numSteps> chordSteps {};
+    int tab = numTracks, preset = 0, bpm = 0, slot = 0, playingSlot = -1, key = 0, midiMode = 0;
+    Axis axis = Axis::chord;
+    bool chordsOn = false, chordsAudible = false, mirror = false;
     bool edited = false, hostPlaying = false, previewing = false;
 
     bool operator== (const ViewState&) const;
+    bool chordTab() const { return tab == RuedaProcessor::chordTab; }
     bool shows (int track) const { return tab == numTracks || tab == track; }
 };
 
@@ -42,6 +47,8 @@ struct Shared
 
     /** Brillo de un paso recién tocado: 1 al golpear y se apaga en unos dos pasos. */
     float flash (int track, int step) const;
+    float chordFlash (int step) const;
+    float age (int step) const;
 };
 
 class CircleView final : public juce::Component
@@ -93,6 +100,51 @@ private:
     float startVelocity = 0.0f;
 };
 
+/** Las 12 notas en círculo: el acorde es un triángulo y el espejo lo da vuelta. */
+class ChordView final : public juce::Component
+{
+public:
+    explicit ChordView (Shared& s) : shared (s) {}
+    void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    /** Avanza el volteo; devuelve true mientras se mueve. */
+    bool animate();
+
+private:
+    juce::Point<float> pointFor (float note, float radius) const;
+    int noteAt (juce::Point<float>) const;
+    float radius() const { return (float) juce::jmin (getWidth(), getHeight()) * 0.5f - 44.0f; }
+
+    Shared& shared;
+    float flip = 0.0f; // 0 = original, 1 = reflejado
+    int hovered = -1;
+};
+
+/** Los cuatro acordes (uno por compás) y los pasos en que se tocan. */
+class ChordStrip final : public juce::Component
+{
+public:
+    explicit ChordStrip (Shared& s) : shared (s) {}
+    void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override { shared.hint ({}); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    juce::Rectangle<float> card (int slot) const { return { 148.0f * (float) slot, 0.0f, 140.0f, 92.0f }; }
+    juce::Rectangle<float> cell (int step) const;
+    int cardAt (juce::Point<float>) const;
+    int stepAt (juce::Point<float>) const;
+
+    Shared& shared;
+    int last = -1;
+    bool painting = false;
+};
+
 class LayerTabs final : public juce::Component
 {
 public:
@@ -135,9 +187,11 @@ class Pill final : public juce::Button
 public:
     Pill (const juce::String& label, juce::Colour, juce::RangedAudioParameter* = nullptr);
     void paintButton (juce::Graphics&, bool, bool) override;
+    void setTinted() { tinted = true; }
 
 private:
     juce::Colour colour;
+    bool tinted = false; // conserva su color también apagado
     std::unique_ptr<juce::ButtonParameterAttachment> attachment;
 };
 
@@ -176,16 +230,21 @@ public:
 private:
     ViewState readView() const;
     void showPresets();
+    void showKeys();
+    void setParam (const char* id, float value);
+    void layoutForTab();
     void setHint (const juce::String&);
 
     Shared shared;
     juce::String hint;
     CircleView circle;
     GridView grid;
+    ChordView chordView;
+    ChordStrip chordStrip;
     LayerTabs tabs;
     InfoCard card;
     juce::OwnedArray<Knob> knobs;
-    Pill preview, run, sound, midi, presetButton;
+    Pill preview, run, sound, midi, presetButton, chordsOn, mirror, axis, quality, key;
     MidiDrag midiDrag;
 };
 } // namespace rueda

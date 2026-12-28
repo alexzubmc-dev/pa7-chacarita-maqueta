@@ -18,10 +18,10 @@ struct TrackInfo
 };
 
 inline constexpr std::array<TrackInfo, numTracks> tracks {{
-    { "kick",  "KICK",  0xff4a9eff, 36 },
-    { "snare", "SNARE", 0xffb084ff, 38 },
-    { "hat",   "HAT",   0xff3ecfc6, 42 },
-    { "ghost", "GHOST", 0xffffb84d, 38 },
+    { "kick",  "KICK",  0xffa7f2d8, 36 },
+    { "snare", "SNARE", 0xffc7b6ee, 38 },
+    { "hat",   "HAT",   0xfff3f3ef, 42 },
+    { "ghost", "GHOST", 0xfff0a39a, 38 },
 }};
 
 /** Posición estilo "2.3" = beat 2, tercer 16avo. El primero de cada beat es ".0". */

@@ -1,6 +1,7 @@
 # Rueda
 
-Secuenciador circular de 16 pasos para FL Studio (VST3, Windows 64 bits), con batería sintetizada y salida MIDI.
+Secuenciador circular de 16 pasos para FL Studio (VST3, Windows 64 bits), con batería sintetizada, acordes con espejo
+(mayor <-> menor) y salida MIDI.
 Las instrucciones de uso están en [LEEME.txt](LEEME.txt).
 
 | Archivo | Qué hace |
@@ -8,6 +9,7 @@ Las instrucciones de uso están en [LEEME.txt](LEEME.txt).
 | `Source/Pattern.h` | Pistas, posiciones y ritmos incluidos. Aquí se agregan ritmos nuevos |
 | `Source/StepClock.h` | Convierte la posición del host en pasos exactos a nivel de sample |
 | `Source/DrumSynth.h` | Síntesis de kick, snare, hat y ghost |
+| `Source/Chords.h` | Acordes, la matemática del espejo, progresiones y su sinte |
 | `Source/PluginProcessor.*` | Parámetros, audio, MIDI, estado y exportación a `.mid` |
 | `Source/PluginEditor.*` | Interfaz |
 | `Tests/Tests.cpp` | Pruebas del motor y capturas de la interfaz |

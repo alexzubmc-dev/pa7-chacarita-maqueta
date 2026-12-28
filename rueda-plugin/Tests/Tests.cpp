@@ -26,7 +26,7 @@ struct FakeHost final : juce::AudioPlayHead
     }
 };
 
-struct Note { double sample; int note; float velocity; };
+struct Note { double sample; int note; float velocity; int channel; };
 struct Run { std::vector<Note> on; int offs = 0; juce::AudioBuffer<float> audio; };
 
 static Run render (RuedaProcessor& p, FakeHost& host, double rate, int block, double seconds, double loopLength = 0.0, bool randomBlocks = false)
@@ -51,7 +51,7 @@ static Run render (RuedaProcessor& p, FakeHost& host, double rate, int block, do
         {
             if (m.samplePosition < lastOffset || m.samplePosition >= n) check (false, "MIDI fuera de orden o de bloque");
             lastOffset = m.samplePosition;
-            if (m.getMessage().isNoteOn()) run.on.push_back ({ (double) (pos + m.samplePosition), m.getMessage().getNoteNumber(), m.getMessage().getFloatVelocity() });
+            if (m.getMessage().isNoteOn()) run.on.push_back ({ (double) (pos + m.samplePosition), m.getMessage().getNoteNumber(), m.getMessage().getFloatVelocity(), m.getMessage().getChannel() });
             if (m.getMessage().isNoteOff()) ++run.offs;
         }
         pos += n;
@@ -207,11 +207,27 @@ int main (int argc, char** argv)
         check (b.getPresetIndex() == 4, "ignora un estado corrupto");
     }
 
+    {
+        // Lo que guardaba la version 1.0, sin nada de acordes.
+        const auto old = juce::parseXML (R"(<RUEDA preset="DNB TWO-STEP" tab="4" scale="1.0"><PARAM id="hat_level" value="0.5"/><PARAM id="swing" value="0.0"/>
+            <PATTERN kick="1.000 1.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 0.000 0.000"
+            snare="0.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 1.000 0.000 0.000 0.000"
+            hat="0.889 0.000 0.556 0.000 0.889 0.000 0.556 0.000 0.889 0.000 0.556 0.000 0.889 0.000 0.556 0.000"
+            ghost="0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.333 0.000 0.333 0.000 0.000 0.000 0.000 0.000 0.000"/></RUEDA>)");
+        juce::MemoryBlock data;
+        juce::AudioProcessor::copyXmlToBinary (*old, data);
+        RuedaProcessor p; FakeHost host;
+        set (p, "chords", 1.0f);
+        p.setStateInformation (data.getData(), (int) data.getSize());
+        const auto run = render (p, host, 48000, 256, bar174 - 0.01);
+        check (count (run, 36) == 3 && run.on.size() == 15 && p.selectedTab.load() == RuedaProcessor::allTab, "un proyecto de la version 1.0 abre igual y sin acordes");
+    }
+
     std::cout << "Archivo .mid" << std::endl;
     {
         RuedaProcessor p;
         juce::MemoryOutputStream out;
-        p.createMidiFile (4).writeTo (out);
+        p.createMidiFile (4, RuedaProcessor::Part::drums).writeTo (out);
         juce::MemoryInputStream in (out.getData(), out.getDataSize(), false);
         juce::MidiFile file;
         check (file.readFrom (in), "se puede volver a leer");
@@ -225,6 +241,104 @@ int main (int argc, char** argv)
         check (ons == 56 && std::abs (lastTime - 16.0 * 960.0) < 1.0, "4 compases, " + juce::String (ons) + " notas");
         check (std::abs (bpm - 174.0) < 0.01, "tempo " + juce::String (bpm, 2));
         if (folder != juce::File()) folder.getChildFile ("dnb.mid").replaceWithData (out.getData(), out.getDataSize());
+    }
+
+    std::cout << "Acordes y espejo" << std::endl;
+    {
+        const auto name = [] (Chord c, Axis a, int key) { return chordName (mirrored (c, a, key)); };
+        check (name ({ 0, false }, Axis::chord, 0) == "Cm" && name ({ 9, true }, Axis::chord, 0) == "A", "eje del acorde: C -> Cm, Am -> A");
+        check (name ({ 0, false }, Axis::key, 0) == "Cm" && name ({ 7, false }, Axis::key, 0) == "Fm" && name ({ 5, false }, Axis::key, 0) == "Gm"
+               && name ({ 9, true }, Axis::key, 0) == "Eb", "eje de la tonalidad en C: C -> Cm, G -> Fm, F -> Gm, Am -> Eb");
+        bool geometry = true, twice = true;
+        for (int root = 0; root < 12; ++root)
+            for (int minor = 0; minor < 2; ++minor)
+                for (int key = 0; key < 12; ++key)
+                    for (const auto axis : { Axis::chord, Axis::key })
+                    {
+                        const Chord c { root, minor == 1 };
+                        const auto m = mirrored (c, axis, key);
+                        std::array<int, 3> reflected {}, expected = m.notes();
+                        for (size_t i = 0; i < 3; ++i) reflected[i] = ((mirrorSum (c, axis, key) - c.notes()[i]) % 12 + 12) % 12;
+                        std::sort (reflected.begin(), reflected.end());
+                        std::sort (expected.begin(), expected.end());
+                        geometry = geometry && reflected == expected;
+                        twice = twice && mirrored (m, axis, key) == c;
+                    }
+        check (geometry, "reflejar las 3 notas da exactamente el acorde anunciado (576 casos)");
+        check (twice, "dos espejos devuelven el acorde original");
+
+        const auto roots = [] (const Run& run)
+        {
+            juce::StringArray list;
+            for (const auto& n : run.on)
+                if (n.channel == 2 && n.note < 48) list.add (noteName (n.note));
+            return list.joinIntoString (" ");
+        };
+        for (const double loop : { 0.0, 4.0, 16.0 })
+        {
+            RuedaProcessor p; FakeHost host;
+            check (render (p, host, 48000, 256, bar174 * 4.0 - 0.01, loop).on.size() == 56, "acordes apagados por defecto: solo bateria");
+            set (p, "chords", 1.0f); host.ppq = 0.0;
+            const auto run = render (p, host, 48000, 300, bar174 * 4.0 - 0.01, loop, true);
+            const auto got = roots (run);
+            check (got == "C C C A A A F F F G G G", "loop de " + juce::String (loop / 4.0, 0) + " compases: " + got);
+            const auto drums = std::count_if (run.on.begin(), run.on.end(), [] (const Note& n) { return n.channel == 1; });
+            const auto chordNotes = (int) run.on.size() - (int) drums;
+            host.playing = false;
+            const int late = render (p, host, 48000, 300, 0.1).offs;
+            check (drums == 56 && chordNotes == 48, "bateria intacta (" + juce::String ((int) drums) + ") y " + juce::String (chordNotes) + " notas de acordes");
+            check ((int) run.on.size() == run.offs + late, "al detener no queda ninguna nota pegada");
+        }
+        {
+            RuedaProcessor p; FakeHost host; host.ppq = 8.0;
+            set (p, "chords", 1.0f);
+            check (roots (render (p, host, 48000, 256, bar174 - 0.01)) == "F F F", "si la cancion parte en el compas 3, suena el acorde 3");
+            host.playing = false;
+            check (render (p, host, 48000, 256, 0.2).on.empty(), "detenido: sin acordes nuevos");
+            p.previewing = true;
+            check (roots (render (p, host, 48000, 256, bar174 * 4.0 - 0.01)) == "C C C A A A F F F G G G", "PROBAR recorre los 4 acordes con el host detenido");
+            p.previewing = false;
+            render (p, host, 48000, 256, 0.2);
+            p.audition (0);
+            const auto one = render (p, host, 48000, 256, 1.5);
+            check (one.on.size() == 4 && one.offs == 4 && one.audio.getMagnitude (0, 24000) > 0.05f && one.audio.getMagnitude (66000, 6000) < 0.001f, "elegir un acorde lo toca una vez y se apaga");
+        }
+        {
+            RuedaProcessor p; FakeHost host;
+            set (p, "chords", 1.0f); set (p, "mirror", 1.0f);
+            const auto run = render (p, host, 48000, 256, bar174 * 0.2);
+            std::vector<int> pcs; for (const auto& n : run.on) if (n.channel == 2) pcs.push_back (n.note % 12);
+            std::sort (pcs.begin(), pcs.end());
+            check (pcs == std::vector<int> { 0, 0, 3, 7 }, "con espejo el primer acorde manda C Eb G");
+            for (const int part : { 1, 2 })
+            {
+                set (p, "midi_part", (float) part); host.ppq = 0.0;
+                const auto only = render (p, host, 48000, 256, bar174 - 0.01);
+                const bool ok = std::all_of (only.on.begin(), only.on.end(), [part] (const Note& n) { return n.channel == part; });
+                check (ok && ! only.on.empty(), part == 1 ? "MIDI: RITMO manda solo canal 1" : "MIDI: ACORDES manda solo canal 2");
+            }
+            p.setChord (1, { 10, true, false }); p.setChordStep (3, 0.5f);
+            juce::MemoryBlock state; p.getStateInformation (state);
+            RuedaProcessor q; q.setStateInformation (state.getData(), (int) state.getSize());
+            check (q.getChord (1) == Chord { 10, true, false } && std::abs (q.getChordStep (3) - 0.5f) < 0.001f && q.getSoundingChord (0).minor, "el proyecto recupera acordes, golpes y espejo");
+
+            const auto file = p.createMidiFile (4, RuedaProcessor::Part::chords);
+            int ons = 0, open = 0, worst = 0;
+            for (const auto* e : *file.getTrack (0)) { if (e->message.isNoteOn()) { ++ons; ++open; } if (e->message.isNoteOff()) --open; worst = juce::jmax (worst, open); }
+            check (ons == 3 * 4 * 4 && open == 0 && worst <= 4, ".mid de acordes: " + juce::String (ons) + " notas, sin encimarse");
+        }
+        for (const float mirror : { 0.0f, 1.0f })
+        {
+            RuedaProcessor p; FakeHost host;
+            set (p, "chords", 1.0f); set (p, "mirror", mirror);
+            const auto full = render (p, host, 44100, 512, bar174 * 4.0);
+            set (p, "hat_level", 0.0f); set (p, "kick_level", 0.0f); set (p, "snare_level", 0.0f); set (p, "ghost_level", 0.0f); host.ppq = 0.0;
+            const auto only = render (p, host, 44100, 512, bar174 * 4.0);
+            std::cout << "        mezcla pico " << juce::Decibels::gainToDecibels (full.audio.getMagnitude (0, full.audio.getNumSamples())) << " dB, acordes pico "
+                      << juce::Decibels::gainToDecibels (only.audio.getMagnitude (0, only.audio.getNumSamples())) << " dB, rms " << juce::Decibels::gainToDecibels (only.audio.getRMSLevel (0, 0, only.audio.getNumSamples())) << std::endl;
+            check (full.audio.getMagnitude (0, full.audio.getNumSamples()) < 0.98f, "la mezcla con acordes no satura");
+            if (folder != juce::File()) saveWav (folder.getChildFile (mirror > 0.5f ? "espejo.wav" : "alegre.wav"), full.audio, 44100);
+        }
     }
 
     std::cout << "Audio" << std::endl;
@@ -255,12 +369,14 @@ int main (int argc, char** argv)
 
     if (folder != juce::File())
     {
-        for (const int tab : { (int) numTracks, (int) hat, (int) kick })
+        for (const int tab : { (int) numTracks, (int) snare, 5, 6 })
         {
             RuedaProcessor p;
             FakeHost host;
-            p.selectedTab = tab;
-            render (p, host, 44100, 441, bar174 * (12.4 / 16.0));
+            p.selectedTab = juce::jmin (tab, 5);
+            if (tab >= 5) set (p, "chords", 1.0f);
+            if (tab == 6) set (p, "mirror", 1.0f);
+            render (p, host, 44100, 441, bar174 * ((tab >= 5 ? 6.5 : 12.4) / 16.0));
             std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
             savePng (folder.getChildFile ("ui-" + juce::String (tab) + ".png"), *editor, 2.0f);
         }
