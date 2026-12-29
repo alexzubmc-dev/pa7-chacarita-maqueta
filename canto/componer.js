@@ -161,10 +161,15 @@ const Comp = (() => {
     return new Uint8Array([...tx('MThd'), ...by(6, 4), ...by(1, 2), ...by(P.length, 2), ...by(Q, 2), ...P.flat()]);
   }
   function wav(x, sr) { const n = x.length, b = new DataView(new ArrayBuffer(44 + n * 2)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, n * 2, true); let p = 0; for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(x[i])); const k = p > .98 ? .98 / p : 1; for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.round(x[i] * k * 32767), true); return new Uint8Array(b.buffer); }
+  function zip(n, d) { // un solo archivo, sin comprimir
+    const T = Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? 0xEDB88320 ^ (i >>> 1) : i >>> 1; return i >>> 0; }); let c = -1; for (const x of d) c = T[(c ^ x) & 255] ^ (c >>> 8); c = ~c >>> 0;
+    const N = [...n].map(x => x.charCodeAt(0) & 127), le = (v, k) => Array.from({ length: k }, (_, i) => (v >>> (8 * i)) & 255), cab = [...le(20, 2), 0, 0, 0, 0, 0, 0, 0x21, 0x5A, ...le(c, 4), ...le(d.length, 4), ...le(d.length, 4), ...le(N.length, 2), 0, 0], A = [0x50, 0x4B, 3, 4, ...cab, ...N], B = [0x50, 0x4B, 1, 2, 20, 0, ...cab, ...Array(14).fill(0), ...N];
+    return new Blob([new Uint8Array(A), d, new Uint8Array([...B, 0x50, 0x4B, 5, 6, 0, 0, 0, 0, 1, 0, 1, 0, ...le(B.length, 4), ...le(A.length + d.length, 4), 0, 0])], { type: 'application/zip' });
+  }
   // cuánto se corre el audio grabado respecto del reloj de la app: compara volúmenes
   function alinea(env, tr, hop) { // env: volumen del audio cada hop s; tr: [{t, r}] con t desde el inicio de la grabación
     const T = tr.filter(x => x.t >= 0), pico = Math.max(...T.map(x => x.r), 1e-6), pe = Math.max(...env, 1e-6); let mejor = [-1, 0]; for (let s = -.5; s <= .5; s += hop) { let q = 0, a = 0, b = 0; for (const x of T) { const e = (env[Math.round((x.t + s) / hop)] || 0) / pe, r = x.r / pico; q += e * r; a += e * e; b += r * r; } q /= Math.sqrt(a * b) || 1; if (q > mejor[0]) mejor = [q, s]; } return mejor[1];
   }
-  return { ESC, TRI, DIAT, PROG, FORMAS, EST, notas, tempo, cuantiza, tonalidad, armoniza, sugiere, alternativas, variaciones, propone, consejos, eventos, suena, midi, wav, alinea, pesos, ajuste, grado, deGrado, rolDe, igual };
+  return { ESC, TRI, DIAT, PROG, FORMAS, EST, notas, tempo, cuantiza, tonalidad, armoniza, sugiere, alternativas, variaciones, propone, consejos, eventos, suena, midi, wav, zip, alinea, pesos, ajuste, grado, deGrado, rolDe, igual };
 })();
 if (typeof module !== 'undefined') module.exports = Comp;
