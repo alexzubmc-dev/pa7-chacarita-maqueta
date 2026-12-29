@@ -1,5 +1,5 @@
 // Primero la red (para recibir mejoras), y si no hay internet, la copia guardada.
-const C = 'entona-1';
+const C = 'entona-2';
 const F = ['./', 'index.html', 'estilo.css', 'pitch.js', 'datos.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('entona-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
