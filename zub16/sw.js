@@ -1,6 +1,6 @@
 // Primero la red (para recibir mejoras), y si no hay internet, la copia guardada.
-const C = 'zub16-1', SND = 'zub16-son-1'; // los sonidos van aparte: pesan 2 MB y no cambian
-const F = ['./', 'index.html', 'estilo.css', 'proyecto.js', 'motor.js', 'dibujos.js', 'daw.js', 'niveles.js', 'exporta.js', 'puente.js', 'practica.js', 'juego.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'puente/device_Zub16.py', 'fuentes/doto-900.woff2', 'fuentes/geist-400_700.woff2', 'fuentes/spacemono-400.woff2', 'fuentes/spacemono-700.woff2'];
+const C = 'zub16-2', SND = 'zub16-son-1'; // los sonidos van aparte: pesan 2 MB y no cambian
+const F = ['./', 'index.html', 'estilo.css', 'proyecto.js', 'motor.js', 'dibujos.js', 'daw.js', 'niveles.js', 'exporta.js', 'puente.js', 'practica.js', 'misiones.js', 'flota.js', 'juego.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'puente/device_Zub16.py', 'fuentes/doto-900.woff2', 'fuentes/geist-400_700.woff2', 'fuentes/spacemono-400.woff2', 'fuentes/spacemono-700.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^zub16-/.test(x) && x !== C && x !== SND).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
