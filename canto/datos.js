@@ -11,7 +11,7 @@ const EX = [
     como: ['Poné una mano en el vientre y otra en las costillas de un lado.', 'Inhalá sin ruido: deben moverse las manos, no los hombros.', 'Soltá el aire parejo, como si empañaras un vidrio.'],
     ojo: 'Si te mareás, respirá normal un momento. Suele pasar al llenarte de más: tomá menos aire.' },
   { id: 'r2', cat: 'aire', tipo: 'aire', n: 'Ssss que crece', series: [6, 8, 10, 12, 14, 16].map(s => [['in', 4], ['s', s]]),
-    para: 'Dosificar el aire para llegar cómodo al final de las frases.',
+    para: 'Dosificar el aire para llegar con comodidad al final de las frases.',
     como: ['Inhalá en 4 tiempos.', 'Soltá un «ssss» fino y con el mismo volumen de principio a fin.', 'Mantené las costillas abiertas el mayor tiempo que puedas.'],
     ojo: 'Si no llegás a la cuenta, cortá y respirá. No exprimas el final con la garganta.' },
   { id: 'r3', cat: 'aire', tipo: 'aire', n: 'Pulsos de apoyo', fases: [['in', 3], ['pulse', 8]], reps: 8,

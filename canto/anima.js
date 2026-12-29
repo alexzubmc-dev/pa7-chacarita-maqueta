@@ -18,11 +18,11 @@ const Voz = (() => {
     const al = L[0].a > 57 ? 1.14 : 1, forma = (v, t, k) => FO[v].forEach((f, i) => { const x = i || !o.sorbete ? f * al : 220; k ? fs[i].frequency.setTargetAtTime(x, t, k) : fs[i].frequency.setValueAtTime(x, t); });
     let v = 'a', prev = null, sil = 0;
     L.forEach((n, i) => {
-      const q = lee(n.s, v), d = o.corta ? n.d * .45 : n.d, g = Math.min(.05, d / 4), ult = i === L.length - 1, lig = i && !o.corta, cabeza = o.reg ? o.reg[i % o.reg.length] === 'c' : null; v = q.v === 'm' ? v : q.v;
-      osc.frequency.setValueAtTime(hz(prev ?? n.a), n.t); osc.frequency.exponentialRampToValueAtTime(hz(n.a), n.t + (prev == null || o.corta ? .002 : g)); if (n.b !== n.a) osc.frequency.exponentialRampToValueAtTime(hz(n.b), n.t + d); prev = n.b;
+      const q = lee(n.s, v), ra = o.ras?.[i], cr = ra === 'f', d = o.corta ? n.d * .45 : n.d, g = Math.min(.05, d / 4), ult = i === L.length - 1, lig = i && !o.corta, cabeza = o.reg ? o.reg[i % o.reg.length] === 'c' : null; v = q.v === 'm' ? v : q.v;
+      osc.frequency.setValueAtTime(hz(prev ?? n.a), n.t); osc.frequency.exponentialRampToValueAtTime(hz(n.a), n.t + (prev == null || o.corta ? .002 : g)); if (cr) { osc.frequency.setValueAtTime(44, n.t); osc.frequency.linearRampToValueAtTime(34, n.t + d); } else if (n.b !== n.a) osc.frequency.exponentialRampToValueAtTime(hz(n.b), n.t + d); prev = n.b;
       if (q.nasal && !o.sorbete) { forma('m', n.t, i ? .012 : 0); forma(q.v, n.t + .07, .02); } else forma(q.v, n.t, i ? .02 : 0);
       peso.gain.setTargetAtTime(o.sorbete || q.tr ? -14 : (cabeza ?? n.a > 66) ? -11 : cabeza === false ? 3 : 0, n.t, .03);
-      temg.gain.setTargetAtTime(q.tr === 'trino' ? .5 : q.tr === 'zumba' ? .2 : 0, n.t, .01);
+      tem.frequency.setValueAtTime(ra === 'r' ? hz(n.a) / 3 : 26, n.t); /* rasgado: un golpe cada tres vueltas, como se filmó en un cantante de rock */ temg.gain.setTargetAtTime(ra === 'r' ? .6 : q.tr === 'trino' ? .5 : q.tr === 'zumba' ? .2 : 0, n.t, .01);
       if (o.dina) { env.gain.setValueAtTime(vol * .15, n.t + .02); env.gain.linearRampToValueAtTime(vol * 1.1, n.t + d / 2); env.gain.linearRampToValueAtTime(vol * .08, n.t + d); }
       else { if (lig && (q.golpe || q.aire)) env.gain.setTargetAtTime(vol * .12, n.t - .03, .008); env.gain.setTargetAtTime(vol * (q.tr === 'boca' ? .8 : 1), n.t + (q.golpe ? .02 : 0), .014); if (ult || o.corta) env.gain.setTargetAtTime(0, n.t + d - .06, .03); }
       if (o.vib && o.vib(i, n)) { prof.gain.setValueAtTime(0, n.t); prof.gain.linearRampToValueAtTime(o.vibC || 45, n.t + Math.min(.8, d * .4)); } else prof.gain.setValueAtTime(0, n.t);
@@ -99,7 +99,7 @@ const Anima = (() => {
   // dibuja un cuadro en un canvas ya escalado; W ancho en px
   function cuadro(c, W, id, o, t, u, sale) { // con u (cuánto aire hay), el dibujo sigue al ejercicio
     const A = ID[id], [gx, gy] = A.g || [GX, GY], z = W / gx, H = gy * z; c.clearRect(0, 0, W, H + 8); puntos(c, 0, 0, z, u == null ? A.f(o, t) : A.u(o, u, t, sale), gx, gy);
-    if (A.eti) { c.font = `${Math.max(12, W * .036)}px Space Mono,monospace`; c.textBaseline = 'bottom'; for (const [x, y, s] of A.eti) { const w = c.measureText(s).width, X = Math.min(x * z, W - w - 6), k = Math.max(12, W * .036); c.fillStyle = '#111112'; c.fillRect(X - 1, y * z - k * 1.15, w + 8, k * 1.3); c.fillStyle = '#d8d8da'; c.fillText(s, X + 3, y * z); } }
+    if (A.eti) { c.textBaseline = 'bottom'; c.textAlign = 'left'; for (const [x, y, s, e = {}] of typeof A.eti === 'function' ? A.eti(o, t) : A.eti) { const k = Math.max(12, W * .036) * (e.k || 1); c.font = `${e.c === 'r' || e.k ? '700 ' : ''}${k}px Space Mono,monospace`; const w = c.measureText(s).width, X = Math.max(-2, Math.min(x * z - (e.m ? w / 2 + 3 : e.d ? w + 3 : 0), W - w - 4)); c.fillStyle = '#111112'; c.fillRect(X + 1, y * z - k * 1.15, w + 4, k * 1.2); c.fillStyle = e.c === 'r' ? '#ff5a48' : e.c === 'g' ? '#a9a9ad' : '#f0f0f1'; c.fillText(s, X + 3, y * z); } } // rótulos: m centrado, d a la derecha, c color, k tamaño
   }
   return { ID, cuadro, puntos, boca, VOC, GX, GY };
 })();

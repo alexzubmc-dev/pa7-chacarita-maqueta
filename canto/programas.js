@@ -198,7 +198,7 @@ const RAMAS = [
         s('Más largo, no más fuerte', 'aire', 'Que el final de la nota suene igual que el principio.', 'r2', 'f1 f2 f3 f4'),
         s('Sin huecos', 'sorbete', 'Que el deslizamiento no tenga cortes.', 'r1', 'f1 f2 f3 f4'),
         s('Pareja', 'volumen', 'Que las cinco notas duren casi lo mismo.', 'r2', 'f1 f2 f3 f4')] },
-      { t: 'Resistencia', si: 'Si completaste función vocal y cantás seguido.', logro: 'Llegar entero al final de una canción larga.', test: 'f1', sem: [
+      { t: 'Resistencia', si: 'Si completaste función vocal y cantás seguido.', logro: 'Llegar con voz al final de una canción larga.', test: 'f1', sem: [
         s('Base y nota larga', 'aire', 'Que la nota larga suene tan suave como los ejercicios.', 'r3', 'f1 f2 f3 f4 d2'),
         s('Base y escala', 'cuerdas', 'Que la escala entera tenga el mismo tamaño.', 'r2', 'f1 f2 f3 f4 a7'),
         s('Base y volumen', 'volumen', 'Que crecer no cambie el color del sonido.', 'r3', 'f1 f2 f3 f4 d1'),
@@ -248,18 +248,19 @@ const SEMANAS = [
 ];
 // Arma la lista de un día. Pasos especiales: an|animación, pr|ejercicio (prueba), mz|orden|ver|ejercicios
 function planDia(rama, nv, k) {
-  const N = rama.niv[nv], w = Math.floor(k / 5), d = k % 5, q = N.sem[w], L = x => x ? x.split(' ') : [], gira = (a, n) => a.map((_, i) => a[(i + n) % a.length]), cal = L(q.cal), nu = L(q.nu), tests = k === 0 || k === DIAS - 1 ? L(N.test) : [], out = [];
+  const N = rama.niv[nv], w = Math.floor(k / 5), d = k % 5, q = N.sem[w], L = x => x ? x.split(' ') : [], gira = (a, n) => a.map((_, i) => a[(i + n) % a.length]), cal = L(q.cal), suave = rama.tarde && d % 2, nu = suave ? L(N.base) : L(q.nu), tests = k === 0 || k === DIAS - 1 ? L(N.test) : [], out = [];
   if (!d) out.push('an|' + q.an);
-  out.push(cal[d % cal.length]); if (!rama.fija) out.push(cal[(d + 1) % cal.length]); out.push(...tests.map(t => 'pr|' + t));
+  out.push(cal[d % cal.length]); if (!rama.fija) out.push(cal[(d + 1) % cal.length]); if (rama.tarde) out.push('su1'); // belting y rasgado: lo fuerte va día por medio, entre dos pruebas de voz suave
+  out.push(...tests.map(t => 'pr|' + t));
   if (rama.fija) out.push(...nu.filter(i => !tests.includes(i)));
   else {
     out.push(...gira(nu, d).filter(i => !tests.includes(i)).slice(0, tests.length ? 1 : 3)); const mz = L(q.mz);
-    if (mz.length && !tests.length) out.push(`mz|${w === 1 ? 'serie' : 'azar'}|${['', 'alt', 'tras', 'no'][w]}|${mz.join(',')}`);
+    if (mz.length && !tests.length && !suave) out.push(`mz|${w === 1 ? 'serie' : 'azar'}|${['', 'alt', 'tras', 'no'][w]}|${mz.join(',')}`);
     // repaso: volver a algo de días anteriores, o al primero del día en la semana 1
-    const viejos = [...new Set([...N.sem.slice(0, w).flatMap(x => L(x.nu)), ...(w ? L(N.test) : nu)])].filter(i => !BY[i].tipo && !BY[i].frases && !mz.includes(i) && (!w || !out.includes(i)));
+    const viejos = [...new Set([...N.sem.slice(0, w).flatMap(x => L(x.nu)), ...(w ? L(N.test) : nu)])].filter(i => !BY[i].tipo && !BY[i].frases && !(rama.tarde && BY[i].fuerte) && !mz.includes(i) && (!w || !out.includes(i)));
     if (viejos.length) out.push(`co|${viejos[d % viejos.length]}|5`);
-    if (w === 3 || d % 2) out.push(q.ap || 'mia');
+    if (rama.tarde ? w === 3 && !suave : w === 3 || d % 2) out.push(q.ap || 'mia');
   }
-  if (out.at(-1) !== 'c5') out.push('c5'); return out;
+  if (rama.tarde && !suave) out.push('su2'); if (out.at(-1) !== 'c5') out.push('c5'); return out;
 }
 if (typeof module !== 'undefined') module.exports = { NUEVOS, FUENTES, RAMAS, NIVELES, DIAS, planDia };

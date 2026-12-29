@@ -1,20 +1,22 @@
 // Entrenamiento de oído. Nada está grabado: cada pregunta se inventa en el momento, con otra tonalidad, otra altura y otro instrumento.
-// ================= instrumentos (síntesis propia). nuevo = no aparece al practicar, solo en la prueba
+// ================= instrumentos. s: la grabación que usa (ver sonido.js); mientras carga suena una imitación sintetizada. nuevo = solo aparece en la prueba
 const Timbre = (() => {
   const hz = m => 440 * 2 ** ((m - 69) / 12), I = {
     piano: { n: 'Piano', h: [1, .55, .3, .2, .12, .08, .05, .03], a: .004, c: .7, f: 9, g: 1 }, guitarra: { n: 'Guitarra', h: [1, .8, .6, .35, .3, .2, .15, .1, .07], a: .003, c: .38, f: 12, cae: .12, g: 1 },
     flauta: { n: 'Flauta', h: [1, .22, .07, .02], a: .06, f: 8, vib: 7, aire: .05, g: 1 }, violin: { n: 'Violín', h: [1, .75, .6, .5, .42, .3, .26, .2, .16, .12, .1], a: .08, f: 9, vib: 10, g: 1 },
     organo: { n: 'Órgano', h: [1, .8, .5, .45, 0, .3, 0, .25], a: .015, f: 14, g: 1 }, trompeta: { n: 'Trompeta', h: [.7, .9, 1, .8, .6, .45, .35, .25, .18, .12], a: .035, f: 8, abre: .06, g: 1 },
-    marimba: { n: 'Marimba', h: [1, 0, 0, .35, 0, 0, 0, 0, 0, .08], a: .002, c: .2, f: 14, g: 1 }, sinte: { n: 'Sintetizador', h: Array.from({ length: 16 }, (_, i) => i % 2 ? .1 : 1 / (i + 1)), a: .01, f: 5, abre: -.15, g: 1 }, voz: { n: 'Voz', g: 1 },
-    bajo: { n: 'Bajo', h: [1, .9, .6, .4, .25, .15, .1], a: .006, c: .8, f: 9, g: 1, solo: 1 }, acordeon: { n: 'Acordeón', h: [1, .7, .8, .5, .5, .35, .3, .2, .15], a: .04, f: 10, par: 5, g: 1, nuevo: 1 },
-    celesta: { n: 'Celesta', h: [1, .05, 0, .28, 0, 0, .06], a: .002, c: .6, f: 12, g: 1, nuevo: 1 }, clarinete: { n: 'Clarinete', h: [1, .04, .7, .05, .45, .06, .28, .04, .15], a: .035, f: 10, g: 1, nuevo: 1 },
+    marimba: { n: 'Xilófono', h: [1, 0, 0, .35, 0, 0, 0, 0, 0, .08], a: .002, c: .2, f: 14, g: 1 }, sinte: { n: 'Sintetizador', h: Array.from({ length: 16 }, (_, i) => i % 2 ? .1 : 1 / (i + 1)), a: .01, f: 5, abre: -.15, g: 1 }, voz: { n: 'Voz', g: 1 },
+    bajo: { n: 'Bajo', h: [1, .9, .6, .4, .25, .15, .1], a: .006, c: .8, f: 9, g: 1, solo: 1 }, acordeon: { n: 'Armonio', h: [1, .7, .8, .5, .5, .35, .3, .2, .15], a: .04, f: 10, par: 5, g: 1, nuevo: 1 },
+    celesta: { n: 'Arpa', h: [1, .05, 0, .28, 0, 0, .06], a: .002, c: .6, f: 12, g: 1, nuevo: 1 }, clarinete: { n: 'Clarinete', h: [1, .04, .7, .05, .45, .06, .28, .04, .15], a: .035, f: 10, g: 1, nuevo: 1 },
   };
   for (const [k, g] of Object.entries({ piano: 0.86, guitarra: 1.15, flauta: 0.69, violin: 0.97, organo: 0.75, trompeta: 0.98, marimba: 1.45, sinte: 0.81, voz: 1.75, acordeon: 0.7, celesta: 0.97, clarinete: 0.72, bajo: 1.2 })) I[k].g = g;
+  for (const [k, s] of Object.entries({ piano: 'piano', guitarra: 'guitarra', flauta: 'flauta', violin: 'violin', organo: 'organo', trompeta: 'trompeta', marimba: 'xilofon', bajo: 'bajo', acordeon: 'armonio', celesta: 'arpa', clarinete: 'clarinete' })) I[k].s = s;
   let oc, W = {}, ruido;
   const onda = (ctx, k) => { if (oc !== ctx) { oc = ctx; W = {}; ruido = null; } return W[k] ||= (() => { const h = k === 'brillo' ? Array.from({ length: 24 }, (_, i) => 1 / (i + 1)) : I[k].h, r = new Float32Array(h.length + 1), m = new Float32Array(h.length + 1); h.forEach((x, i) => m[i + 1] = x); return ctx.createPeriodicWave(r, m); })(); };
   const soplo = ctx => { if (!ruido) { ruido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return ruido; };
   function nota(ctx, out, k, m, t, d, v = .3, br) { // br: brillo fijo, para la prueba del timbre que engaña
     if (k === 'voz') return Voz.frase(ctx, out, [{ t, d, a: m, b: m, s: 'a' }], { vol: v * I.voz.g });
+    if (!br && I[k].s) { const N = Sonido.nota(ctx, out, I[k].s, m, t, d, v); if (N) return N; }
     const q = br ? { a: .02, g: 1 } : I[k], f = hz(m), w = onda(ctx, br ? 'brillo' : k), e = ctx.createGain(), lp = ctx.createBiquadFilter(), N = [], fin = t + d + (q.c ? .12 : .07), V = v * (q.g || 1);
     lp.type = 'lowpass'; lp.Q.value = .5; const F = Math.min(16000, f * (br || q.f)); lp.frequency.setValueAtTime(q.abre ? F * (q.abre > 0 ? .3 : 1.6) : F, t); if (q.abre) lp.frequency.setTargetAtTime(F * (q.abre < 0 ? .5 : 1), t, Math.abs(q.abre)); if (q.cae) lp.frequency.setTargetAtTime(f * 3, t, q.cae);
     e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(V, t + q.a); if (q.c) e.gain.setTargetAtTime(V * .02, t + q.a, q.c); e.gain.setTargetAtTime(0, t + d - .02, .025); lp.connect(e).connect(out);
@@ -23,13 +25,14 @@ const Timbre = (() => {
     N[0].onended = () => e.disconnect(); return N;
   }
   function golpe(ctx, out, k, t, v = .3) {
+    const gr = { tambor: 't', palma: 'p', campana: 'c' }[k], M = gr && Sonido.golpe(ctx, out, gr, t, v * 1.6); if (M) return M;
     if (oc !== ctx) { oc = ctx; W = {}; ruido = null; } const e = ctx.createGain(), [f0, f1, c, ru] = { bloque: [1100, 1000, .03], tambor: [190, 85, .09], palma: [1500, 0, .035, 1], campana: [2600, 2600, .12] }[k]; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v * (ru ? 1.5 : 1), t + .002); e.gain.setTargetAtTime(0, t + .004, c); e.connect(out); let n;
     if (ru) { n = ctx.createBufferSource(); n.buffer = soplo(ctx); const p = ctx.createBiquadFilter(); p.type = 'bandpass'; p.frequency.value = f0; p.Q.value = .8; n.connect(p).connect(e); } else { n = ctx.createOscillator(); n.frequency.setValueAtTime(f0, t); n.frequency.exponentialRampToValueAtTime(f1, t + .06); n.connect(e); }
     n.start(t); n.stop(t + c * 7 + .02); n.onended = () => e.disconnect(); return [n];
   }
   // ev: [{t, d, m, i, v}] en segundos desde t0; i puede ser un instrumento o un golpe
   const toca = (ctx, out, ev, t0) => ev.flatMap(e => e.m == null ? golpe(ctx, out, e.i, t0 + e.t, e.v) : nota(ctx, out, e.i, e.m, t0 + e.t, e.d, e.v, e.br));
-  const ks = Object.keys(I); return { I, nota, golpe, toca, PRAC: ks.filter(k => !I[k].nuevo && !I[k].solo), NUEVO: ks.filter(k => I[k].nuevo), largo: ev => Math.max(0, ...ev.map(e => e.t + (e.d || .1))) };
+  const ks = Object.keys(I); return { I, nota, golpe, toca, falta: () => [...ks.map(k => I[k].s).filter(Boolean), 'bateria'].filter(k => !Sonido.hay(k)), PRAC: ks.filter(k => !I[k].nuevo && !I[k].solo), NUEVO: ks.filter(k => I[k].nuevo), largo: ev => Math.max(0, ...ev.map(e => e.t + (e.d || .1))) };
 })();
 
 // ================= preguntas
@@ -86,7 +89,7 @@ const Oir = (() => {
     bajo: [6, 'Seguí al bajo', 'Escuchar por debajo de la melodía. Es la base para sacar acordes de una canción.', ['Suenan acordes y un bajo.', 'Ignorá lo de arriba.', 'Decí qué hace el bajo en la última nota.'], 'En el parlante del teléfono el bajo casi no se oye: usá audífonos.'],
     ritmo: [7, '¿Cuál ritmo?', 'Pasar de lo que oís a un patrón de golpes.', ['Cuatro golpes suaves marcan el pulso.', 'Después suena el ritmo.', 'Elegí su dibujo.'], 'Marcá el pulso con el pie desde el primer golpe.'],
     pulso: [6, '¿Se apura?', 'Notar si el tiempo se corre, algo que pasa mucho al cantar.', ['Suenan diez golpes.', 'Seguilos con el dedo.', 'Decí si aceleran, frenan o se mantienen.'], 'Compará los primeros tres con los últimos tres.'],
-    quien: [6, '¿Quién toca?', 'Reconocer instrumentos, solos y mezclados.', ['Escuchá cómo empieza cada nota y cómo se apaga.', 'Los que se golpean o pulsan se apagan solos.', 'Elegí el instrumento.'], 'Son sonidos sintetizados: se parecen a los reales, pero no son iguales.'],
+    quien: [6, '¿Quién toca?', 'Reconocer instrumentos, solos y mezclados.', ['Escuchá cómo empieza cada nota y cómo se apaga.', 'Los que se golpean o pulsan se apagan solos.', 'Elegí el instrumento.'], 'Son grabaciones, menos la voz y el sintetizador.'],
     falta: [4, '¿Quién faltó?', 'Escuchar una mezcla por capas.', ['Suena un grupo.', 'Se repite, pero falta uno.', 'Decí cuál.'], 'Escuchá una capa por vez: bajo, acordes, melodía.'],
     cambio: [8, '¿Qué nota cambió?', 'Memoria melódica con detalle.', ['Escuchá la melodía.', 'En la segunda versión cambió una nota.', 'Tocá su número.'], 'Cantá la primera por dentro mientras suena la segunda.'],
     misma: [7, '¿Es la misma?', 'Reconocer una melodía aunque cambien el instrumento y el tono.', ['Escuchá las dos.', 'Fijate en los saltos, no en qué tan aguda es.', 'Decí si es la misma.'], 'Es lo que hacés cuando reconocés un tema en otra versión.'],
@@ -136,7 +139,7 @@ const ESCUCHAS = [
 const RITEMS = { sube: 'sube', inter: 'inter', modo: 'acorde', grado: 'grado' }; // los ejercicios de oído de las rutinas usan este mismo motor
 for (const [id, [, n, para, como, ojo]] of Object.entries(Oir.D)) BY['oi-' + id] = { id: 'oi-' + id, cat: 'oido', tipo: 'oir', g: id, n, para, como, ojo, reps: 10 };
 BY['oi-mix'] = { id: 'oi-mix', cat: 'oido', tipo: 'oir', n: 'Mezcla de oído', reps: 15, para: 'Cinco ejercicios que se turnan. Cada pregunta trae otro sonido y otro tono.', como: ['Contestá cinco preguntas.', 'Después escuchá cinco ejemplos sin contestar: la pantalla te dice qué son.', 'Se repite hasta llegar a quince preguntas.'], ojo: 'Mezclar se siente más difícil que repetir lo mismo. Es parte de lo que hace que funcione.' };
-BY['oi-pru'] = { id: 'oi-pru', cat: 'oido', tipo: 'oir', n: 'Prueba de oído', reps: 20, para: 'Veinte preguntas de dificultad fija, con acordeón, celesta y clarinete: tres sonidos que no aparecen cuando practicás.', como: ['Contestá con lo que oigas. Podés repetir cada sonido.', 'No te digo si acertaste hasta el final.', 'Volvé a hacerla cada dos o tres semanas.'], ojo: 'Si mejorás acá, aprendiste a escuchar y no a reconocer un sonido. Contestando al azar saldrían unas 7 de 20.' };
+BY['oi-pru'] = { id: 'oi-pru', cat: 'oido', tipo: 'oir', n: 'Prueba de oído', reps: 20, para: 'Veinte preguntas de dificultad fija, con armonio, arpa y clarinete: tres sonidos que no aparecen cuando practicás.', como: ['Contestá con lo que oigas. Podés repetir cada sonido.', 'No te digo si acertaste hasta el final.', 'Volvé a hacerla cada dos o tres semanas.'], ojo: 'Si mejorás acá, aprendiste a escuchar y no a reconocer un sonido. Contestando al azar saldrían unas 7 de 20.' };
 BY['oi-esc'] = { id: 'oi-esc', cat: 'oido', n: 'Escucha guiada' };
 const MELOS = [
   { id: 'w1', n: 'Cantá la melodía', reps: 5, para: 'Escuchar una melodía nueva y devolverla con la voz.', como: ['Suena un acorde y después la melodía.', 'Cantala con «ta» o «la», separando las notas.', 'Al terminar ves nota por nota dónde caíste.'], ojo: 'Podés volver a oírla las veces que quieras. Se alarga cuando te salen dos seguidas.' },
