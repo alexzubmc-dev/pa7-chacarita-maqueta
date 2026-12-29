@@ -204,3 +204,5 @@ audio{width:100%;height:44px}
 #nte{min-height:46vh;font-size:18px;line-height:1.5}.notc{margin-top:24px}
 #ec .lab+.chips{margin-top:8px}
 .pre .item>span{flex:1}
+.ritf{display:block;width:100%;text-align:start;background:var(--lift);border-radius:14px;padding:12px 10px 8px;margin:0 0 8px}.ritf span{display:flex;justify-content:space-between;gap:8px;padding:0 4px 8px}.ritf small{color:var(--soft)}.ritf svg{display:block;width:100%;fill:#fff}
+.ritf text{font:400 14px var(--mono,monospace);text-anchor:middle;fill:#a9a9ad}.ritf text.pi{font-weight:700;font-size:17px;fill:#fff}.ritf .di circle{fill:#ff3b27}.ritf .di .hu{fill:none;stroke:#ff3b27;stroke-width:2;stroke-dasharray:3 3}.ritf g.on circle:not(.hu){stroke:#fff;stroke-width:4}.ritf g.on text{fill:#ff5a48}
