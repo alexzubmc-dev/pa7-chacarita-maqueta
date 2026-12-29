@@ -10,6 +10,8 @@ const nom = m => NOM[((Math.round(m) % 12) + 12) % 12], nomO = m => nom(m) + (Ma
 const dia = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const mas = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const I = {
+  sig: '<path d="M6 5l8 7-8 7zM18 5v14"/>',
+  oreja: '<path d="M6.500 9a5.500 5.500 0 0 1 11 0c0 4.500-3.200 4.600-3.600 8-.3 2.400-1.700 4-3.700 4-2.200 0-3.700-1.500-3.700-3.700"/><path d="M9.500 9.500a2.500 2.500 0 0 1 5 0c0 1.800-2 2-2 4"/>',
   dial: '<path d="M4 17a9 9 0 1 1 16 0M12 14l4-6"/><circle cx="12" cy="14" r="1.5"/>', cal: '<path d="M12 20C5 15 3 12 3 8.700A4.700 4.700 0 0 1 12 7a4.700 4.700 0 0 1 9 1.700C21 12 19 15 12 20zM6 12h3l2-3 2 5 1.500-2H18"/>', lec: '<path d="M12 3l8 4.500-8 4.500-8-4.500zM4 12l8 4.500 8-4.500M4 16.500L12 21l8-4.500"/>', prog: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 13l2 2 4-4"/>', yo: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', ex: '<path d="M4 18h5v-4h5v-5h6V5"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   lee: '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>', pro: '<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   comp: '<path d="M9 18V6l10-2v11"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/>', aju: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>', des: '<path d="M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H9"/>',
@@ -20,8 +22,8 @@ const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</
 
 BY.libre = { id: 'libre', cat: 'cancion', n: 'Canto libre' };
 // ================= datos guardados en el teléfono
-const KEY = 'entona.v1', BASE = { rango: null, rangos: [], hist: [], rutinas: [], etapa: 0, mins: 15, guia: 'eco', vol: .7, lat: 0, aire: 0, hoy: null, prog: {}, cal: null, timbre: 'voz', marcas: {}, ideas: {}, afn: 0, vh: null, canc: [], curso: {} };
-let S = { ...BASE }, okSave = true;
+const KEY = 'entona.v1', BASE = { rango: null, rangos: [], hist: [], rutinas: [], etapa: 0, mins: 15, guia: 'eco', vol: .7, lat: 0, aire: 0, hoy: null, prog: {}, cal: null, timbre: 'voz', marcas: {}, ideas: {}, afn: 0, vh: null, canc: [], curso: {}, oido: Oir.nuevo() };
+let S = { ...BASE, oido: Oir.nuevo() }, okSave = true;
 Object.defineProperty(BY.f2, 'pat', { get: () => [[0, 5, todo()]] }); Object.defineProperty(BY.f3, 'pat', { get: () => [[todo(), 5, 0]] });
 const todo = () => clamp(rango().hi - rango().lo - 2, 5, 30); // casi todo tu rango
 // pasos de un programa: 'pr|n1' prueba, 'an|cuerdas' animación, 'mz|azar|tras|p1,n1' mezcla
@@ -50,7 +52,7 @@ function limpia(o) { // valida lo leído, también al importar una copia
   if (o.cal && ESCALAS.includes(o.cal.e)) r.cal = { e: o.cal.e, ini: Math.round(num(o.cal.ini, 48, 33, 96)), fin: Math.round(num(o.cal.fin, 67, 33, 96)), bpm: Math.round(num(o.cal.bpm, 90, 40, 200)), baja: o.cal.baja !== false };
   if (o.hoy && esDia(o.hoy.d) && Array.isArray(o.hoy.l)) r.hoy = { d: o.hoy.d, l: o.hoy.l.filter(X), f: (Array.isArray(o.hoy.f) ? o.hoy.f : []).filter(X), c: !!o.hoy.c, m: r.mins, et: Math.round(num(o.hoy.et, r.etapa, 0, 9)), id: Math.round(num(o.hoy.id, 0, 0, 2)), v: o.hoy.v ? 1 : 0, hu: !!o.hoy.hu, no: [0, 1, 2].includes(o.hoy.no) ? o.hoy.no : null };
   r.ideas = {}; for (const k in o.ideas || {}) if (/^\d-[012]$/.test(k)) r.ideas[k] = Math.round(num(o.ideas[k], 1, 0, 2)); r.afn = Math.round(num(o.afn, 0, 0, 2)); r.vh = o.vh && esDia(o.vh.d) && VOZHOY.some(x => x[0] === o.vh.v) ? { d: o.vh.d, v: o.vh.v } : null;
-  r.canc = limpiaC(o.canc); r.curso = {}; for (const k in o.curso || {}) if (CAMINO.includes(k)) r.curso[k] = Math.round(num(o.curso[k], 1, 1, 2));
+  r.oido = Oir.limpia(o.oido); r.canc = limpiaC(o.canc); r.curso = {}; for (const k in o.curso || {}) if (CAMINO.includes(k)) r.curso[k] = Math.round(num(o.curso[k], 1, 1, 2));
   return r;
 }
 try { S = limpia(JSON.parse(localStorage.getItem(KEY)) || {}); } catch { }
@@ -112,10 +114,10 @@ async function despierta(on) { try { if (on) lock = await navigator.wakeLock?.re
 const patron = p => p.map(n => Array.isArray(n) ? { a: n[0], b: n[2] ?? n[0], d: n[1] } : { a: n, b: n, d: 1 });
 const tiempos = p => patron(p).reduce((s, n) => s + n.d, 0);
 function dura(e) { // segundos aproximados
-  if (e.tipo === 'anim') return 40; if (e.mix) return e.mix.reduce((q, i) => { const m = BY[i], b = 60 / m.bpm, T = m.gen ? m.gen + 1 : tiempos(m.pat); return q + vueltas(e) * (T + 3) * b + (m.pide ? 0 : (T + 1) * b) + (e.ver === 'no' ? 0 : 2.4 * vueltas(e) * (e.ver === 'alt' ? .5 : 1)); }, 2);
+  if (e.tipo === 'anim') return 40; if (e.tipo === 'pasos') return e.pasos.reduce((q, x) => q + x[0], 0); if (e.mix) return e.mix.reduce((q, i) => { const m = BY[i], b = 60 / m.bpm, T = m.gen ? m.gen + 1 : tiempos(m.pat); return q + vueltas(e) * (T + 3) * b + (m.pide ? 0 : (T + 1) * b) + (e.ver === 'no' ? 0 : 2.4 * vueltas(e) * (e.ver === 'alt' ? .5 : 1)); }, 2);
   if (e.nota) return e.reps * 14; if (e.tipo === 'afina') return e.reps * (e.dur + (e.sil || 0) + (e.dis ? 2.5 : 0) + (e.juicio ? 7 : 5.5));
   if (e.tipo === 'aire') return (e.series || Array(e.reps).fill(e.fases)).reduce((s, f) => s + f.reduce((x, y) => x + y[1], 0), 4);
-  if (e.tipo === 'sosten') return 75; if (e.tipo === 'mia') return 180; if (e.tipo === 'quiz') return e.reps * 6;
+  if (e.tipo === 'sosten') return 75; if (e.tipo === 'mia') return 180; if (e.tipo === 'quiz') return e.reps * 8; if (e.tipo === 'oir') return e.reps * (e.id === 'oi-mix' ? 17 : 8); if (e.tipo === 'melo') return e.reps * (e.partes ? 55 : e.sil || e.tras ? 26 : 22);
   const b = 60 / e.bpm;
   if (e.frases) return e.frases.reduce((s, f) => s + (tiempos(f.pat) * 2 + 4) * b, 2);
   const T = (e.gen || tiempos(e.pat)) + (e.pausa || 0) / 2, dem = e.pide ? 0 : e.ciego ? e.reps : 2;
@@ -177,7 +179,7 @@ function notas(e, w = 56, h = 40, pad = 7) { // miniatura con la forma del ejerc
   if (e.mix) return e.mix.slice(0, 3).map((i, j) => `<g transform="translate(${j * w / 3} 0)">${notas(BY[i], w / 3, h, pad * .8)}</g>`).join('');
   if (e.tipo === 'mia') e = { pat: [0, 4, 2, 7, 5, 9, 7] };
   if (e.tipo === 'aire' || e.tipo === 'sosten') { const f = e.fases || (e.series ? [['in', 4], ['s', 9]] : [['in', 3], ['s', 12]]), T = f.reduce((s, x) => s + x[1], 0); let x = 0, y = h - pad, d = `M${pad} ${y}`; for (const [k, t] of f) { x += t / T * (w - 2 * pad); y = k === 'in' ? pad : k === 'hold' ? y : h - pad; d += ` L${pad + x} ${y}`; } return `<path d="${d}Z" fill="${c}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`; }
-  const p = patron(e.pat || e.frases?.[0].pat || (e.tipo === 'quiz' ? [0, [7, 1]] : e.gen > 3 ? [0, 4, 2, 7, 5] : [0, 5, 2])), T = p.reduce((s, n) => s + n.d, 0), lo = Math.min(...p.map(n => Math.min(n.a, n.b))), hi = Math.max(...p.map(n => Math.max(n.a, n.b))), al = pad > 7 ? 14 : 5;
+  const p = patron(e.pat || e.frases?.[0].pat || (e.dib && e.tipo === 'melo' ? e.dib : e.tipo === 'oir' ? [2, 5, 0, 7] : e.tipo === 'quiz' ? [0, [7, 1]] : e.gen > 3 ? [0, 4, 2, 7, 5] : [0, 5, 2])), T = p.reduce((s, n) => s + n.d, 0), lo = Math.min(...p.map(n => Math.min(n.a, n.b))), hi = Math.max(...p.map(n => Math.max(n.a, n.b))), al = pad > 7 ? 14 : 5;
   const X = t => pad + al / 2 + t / T * (w - 2 * pad - al), Y = n => hi === lo ? h / 2 : h - pad - al / 2 - (n - lo) / (hi - lo) * (h - 2 * pad - al); let t = 0;
   return p.map(n => { const a = X(t); t += n.d; return `<path d="M${a} ${Y(n.a)}L${Math.max(a + .1, X(t) - al * 1.25)} ${Y(n.b)}" stroke="${c}" stroke-width="${al}" stroke-linecap="round"/>`; }).join('');
 }
@@ -192,7 +194,7 @@ const ARTE = {
   oido: (x, y) => { const d = Math.hypot(x - 6, y - 6); return d < 1.5 ? -4 : 1 + 3 * Math.max(0, Math.cos(d * 1.25)) * Math.max(.15, 1 - d / 32); },
 };
 const arte = id => `<svg class="arte" viewBox="0 0 360 130" aria-hidden="true">${Array.from({ length: 36 * 13 }, (_, i) => { const x = i % 36, y = Math.floor(i / 36), v = ARTE[id](x, y); return `<circle cx="${x * 10 + 5}" cy="${y * 10 + 5}" r="${Math.abs(v).toFixed(1)}" fill="${v < 0 ? '#ff3b27' : v > 2.2 ? '#fff' : v > 1.5 ? '#a9a9ad' : '#5b5b60'}"/>`; }).join('')}</svg>`;
-const mini = e => `<svg class="shape" viewBox="0 0 56 40" aria-hidden="true">${notas(e)}</svg>`;
+const mini = e => `<svg class="shape" viewBox="0 0 56 40" aria-hidden="true">${e.tipo === 'pasos' ? '<g fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"><circle cx="28" cy="8" r="3.500"/><path d="M28 15v10M28 25l-5 9M28 25l5 9M20 19h16"/></g>' : notas(e)}</svg>`;
 const fila = (e, o = {}) => `<li><button class="item" data-a="${o.a || 'ver'}" data-v="${e.id}">${mini(e)}<span><b>${e.n}</b><small>${o.hecho ? (e.tipo === 'anim' || (e.mix || [e.base || e.id]).some(i => practicado(dia(), i)) ? '<span class="ok">Hecho</span>' : 'Saltado') : `${CATS[e.cat] || (e.mix ? 'Mezcla' : 'La idea')}, ${minT(dura(e))}`}</small></span>${ic('play')}</button></li>`;
 function teclas(lo, hi) {
   const a = Math.min(36, lo - lo % 12), n = Math.ceil((Math.max(84, hi + 1) - a) / 12) * 7, bl = [0, 2, 4, 5, 7, 9, 11]; let w = '', b = '';
@@ -203,7 +205,7 @@ function teclas(lo, hi) {
 // ================= pantallas
 let tab = 'hoy', sub = 'pro';
 const tipoVoz = (lo, hi) => { const c = lo + Math.min(hi - lo, 24) * .5; return c < 53 ? 'grave (cerca de bajo o barítono)' : c < 58 ? 'media (cerca de barítono o tenor)' : c < 63 ? 'media-aguda (cerca de tenor o contralto)' : c < 67 ? 'aguda (cerca de mezzosoprano)' : 'muy aguda (cerca de soprano)'; };
-const TABS = { libre: ['Afinar', 'dial'], cal: ['Calentar', 'cal'], hoy: ['Hoy', 'lec'], prog: ['Programa', 'prog'], comp: ['Componer', 'comp'], cur: ['Curso', 'lee'] };
+const TABS = { libre: ['Afinar', 'dial'], oir: ['Oído', 'oreja'], cal: ['Calentar', 'cal'], hoy: ['Hoy', 'lec'], prog: ['Programa', 'prog'], comp: ['Componer', 'comp'], cur: ['Curso', 'lee'] };
 const seg = (k, n) => `<span class="seg" role="img" aria-label="${Math.min(k, n)} de ${n} días">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</span>`;
 const cajaSong = () => `<p class="soft" id="cn">Elegí un audio de tu teléfono, como una pista de karaoke. Queda guardado acá. Usá audífonos para que el micrófono oiga solo tu voz.</p><div id="cp" hidden><audio id="ca" controls></audio><div class="chips" role="group" aria-label="Velocidad" style="margin:10px 0">${[['0.6', 'Lenta'], ['0.8', 'Media'], ['1', 'Normal']].map(([v, n]) => `<button data-a="velo" data-v="${v}" aria-pressed="${v === '1'}">${n}</button>`).join('')}<button data-a="atras">−5 s</button></div></div><input type="file" id="cf" accept="audio/*,.mp3,.m4a,.wav"><label class="btn alt" for="cf">Elegir audio</label>`;
 // calentamiento a medida
@@ -249,6 +251,8 @@ const V = {
     <section class="card"><h2>¿Cómo está tu voz?</h2><div class="chips" role="group" aria-label="Cómo está tu voz">${VOZHOY.map(([k, n]) => `<button data-a="vozhoy" data-v="${k}" aria-pressed="${vh === k}">${n}</button>`).join('')}</div>${vh === 'duele' ? '<p class="msg" style="margin-top:14px">Hoy no cantes. Tomá agua, hablá poco y descansá. Si el dolor vuelve o la ronquera pasa las tres semanas, consultá a un otorrinolaringólogo.</p>' : vh ? `<p class="soft" style="margin:12px 0 0">Te conviene «${CALENT.find(c => c.id === rec).n}».</p>` : ''}</section>
     ${vh === 'duele' ? '' : `<h2 class="fuera">Paso a paso</h2>${[...CALENT].sort((a, b) => (b.id === rec) - (a.id === rec)).map(c => `<button class="card cal1 ${c.id === rec ? 'cla' : ''}" data-a="calen" data-v="${c.id}"><span><span class="lab">${c.cu}</span><b>${c.n}</b><small>${[...new Set(c.l.map(x => x[0]))].join(', ').toLowerCase()}</small></span><span class="num">${Math.round(c.l.reduce((s, x) => s + dura(X(`co|${x[1]}|${x[2]}`)) + 10, 0) / 60)}<small>min</small></span></button>`).join('')}`}
     <button class="link" data-a="bases" data-v="cal" style="margin:0 0 14px 6px">Por qué estos calentamientos</button>
+    <h2 class="fuera">Diafragma, aire y postura</h2><div class="temas anis">${['diafragma', 'costillas', 'acostado', 'sentado', 'postura', 'cuello'].map(k => `<button data-a="idea" data-v="${k}"><canvas data-an="${k}" width="352" height="192"></canvas>${Anima.ID[k].n}</button>`).join('')}</div>
+    <section class="card"><h2 style="margin-bottom:4px">Ejercicios sin cantar</h2><ul class="list">${['b1', 'b2', 'b3', 'r6', 'r7', 'r8', 'r9', 'r1', 'r2', 'r3', 'r5', 'r4'].map(i => fila(BY[i])).join('')}</ul><button class="link" data-a="bases" data-v="cue">Qué dicen los estudios</button></section>
     <h2 class="fuera">Escalas a tu medida</h2><div class="chips scroll" role="group" aria-label="Escala">${ESCALAS.map(i => `<button data-a="ce" data-v="${i}" aria-pressed="${i === c.e}">${BY[i].n}</button>`).join('')}</div>
     <section class="card cla"><svg class="pic" viewBox="0 0 320 84" aria-hidden="true">${notas(e, 320, 84, 14)}</svg><div class="row" style="justify-content:space-between"><h2 style="margin:0">${e.n}</h2><span>«${Array.isArray(e.syl) ? e.syl.join('-') : e.syl}», ${K.length} ${K.length === 1 ? 'vuelta' : 'vueltas'}</span></div></section>
     <section class="card">${paso('ini', 'Nota inicial', nomO(c.ini))}${paso('fin', 'Nota final', nomO(c.fin))}${paso('bpm', 'Velocidad', c.bpm)}
@@ -268,15 +272,15 @@ const V = {
     <section class="card"><div class="dial"><canvas id="dial" role="img" aria-label="Dial de notas con tu rango marcado"></canvas><div><b id="ln">–</b><span id="lh">&nbsp;</span></div></div><p id="lc" class="est">Tocá empezar y cantá una nota</p>
     <div class="row" style="justify-content:center"><button class="btn" id="lbtn" data-a="lmic">Empezar</button><button class="btn alt rec" id="rbtn" data-a="graba" hidden>Grabar</button></div><p id="lerr" class="msg" hidden></p></section>
     <section class="card"><h2>Entrenar afinación</h2><div class="chips tres3" role="group" aria-label="Nivel">${NIVELES.map((n, i) => `<button data-a="afn" data-v="${i}" aria-pressed="${S.afn === i}">${n}</button>`).join('')}</div><h3>${AFINIV[S.afn].t}</h3><p>${AFINIV[S.afn].p}</p>
-    <ul class="list">${NAFI.filter(e => e.nv === S.afn).map(e => `<li><button class="item" data-a="ver" data-v="${e.id}">${mini(e)}<span><b>${e.n}</b><small>${S.marcas[e.id] ? `Tu mejor: ${Math.round(S.marcas[e.id])}` : 'Sin probar'}, ${minT(dura(e))}</small></span>${ic('play')}</button></li>`).join('')}</ul>
-    ${S.afn < 2 && NAFI.filter(e => e.nv === S.afn).every(e => S.marcas[e.id] >= 80) ? `<p class="foco">Tenés 80 o más en los cuatro. Probá el nivel ${NIVELES[S.afn + 1].toLowerCase()}.</p>` : ''}<button class="btn wide" data-a="afi">Entrenar los cuatro, ${minT(NAFI.filter(e => e.nv === S.afn).reduce((s, e) => s + dura(e) + 10, 0))}</button><button class="link" data-a="bases" data-v="afi">Por qué así</button></section>
+    <ul class="list">${NAFI.filter(e => e.nv === S.afn && !e.mas).map(e => `<li><button class="item" data-a="ver" data-v="${e.id}">${mini(e)}<span><b>${e.n}</b><small>${S.marcas[e.id] ? `Tu mejor: ${Math.round(S.marcas[e.id])}` : 'Sin probar'}, ${minT(dura(e))}</small></span>${ic('play')}</button></li>`).join('')}</ul>
+    ${S.afn < 2 && NAFI.filter(e => e.nv === S.afn).every(e => S.marcas[e.id] >= 80) ? `<p class="foco">Tenés 80 o más en los cuatro. Probá el nivel ${NIVELES[S.afn + 1].toLowerCase()}.</p>` : ''}<button class="btn wide" data-a="afi">Hacer los cuatro, ${minT(NAFI.filter(e => e.nv === S.afn && !e.mas).reduce((s, e) => s + dura(e) + 10, 0))}</button><button class="link" data-a="bases" data-v="afi">Por qué así</button>${S.afn === 2 ? `<h3 style="margin-top:18px">Notas sueltas, a ciegas</h3><ul class="list">${NAFI.filter(e => e.mas).map(e => fila(e)).join('')}</ul>` : ''}</section>
     <section class="card"><h2>Tu rango</h2><p>${S.rango ? `${g.hi - g.lo} semitonos. Voz ${tipoVoz(g.lo, g.hi)}.` : 'Sin medir. Lleva un minuto.'}</p><div class="row"><button class="btn alt" data-a="rango">${S.rango ? 'Medir otra vez' : 'Medir mi voz'}</button><button class="link" data-a="manual">Ajustar a mano</button></div></section>
     <section class="card"><h2>Tu línea</h2><canvas id="libre" role="img" aria-label="Línea de tu voz en vivo"></canvas></section>
     <section class="card"><h2>Tu canción favorita</h2>${cajaSong()}</section>
     <section class="card"><h2>Nota de referencia</h2><div class="piano">${NOM.map((x, i) => `<button class="${x.includes('♯') ? 'n' : ''}" data-a="toca" data-v="${a + i}" aria-label="${nomO(a + i)}">${x.includes('♯') ? '' : x}</button>`).join('')}</div></section>
     <section class="card"><h2>Mis grabaciones</h2><div id="recs"></div></section>`;
   },
-  comp: () => TL.vistaComp(), cur: () => TL.vistaCurso(),
+  oir: () => ES.vista(), comp: () => TL.vistaComp(), cur: () => TL.vistaCurso(),
   pro: () => `<header class="top"><button class="round" data-a="tab" data-v="hoy" aria-label="Volver a Hoy" style="background:var(--card);margin-bottom:14px">${ic('x')}</button><h1>Ajustes y progreso</h1></header><div class="chips" role="group" aria-label="Sección" style="margin-bottom:14px">${[['pro', 'Progreso'], ['lee', 'Aprender'], ['aju', 'Ajustes']].map(([k, n]) => `<button class="osc" data-a="sub" data-v="${k}" aria-pressed="${sub === k}">${n}</button>`).join('')}</div>${P[sub]()}`,
 };
 const P = {
@@ -306,12 +310,12 @@ const barra = (t, s = '') => `<div class="fbar"><button class="round" data-a="sa
 const foco = () => { if (!rut) return null; if (rut === S.hoy) { const D = ideaHoy(); return { t: D.t, foco: D.foco, dia: 1, can: D.can }; } const p = RAMAS.find(x => x.id === rut.id); return p ? p.niv[rut.nv].sem[Math.min(3, Math.floor(rut.ks[rut.nv] / 5))] : null; };
 function ver(id) {
   const e = X(id), r = rut, i = r?.l.indexOf(id), mic = !e.tipo || e.tipo === 'sosten' || e.tipo === 'mia', f = foco(), arm = e.aud || e.armo || e.mix?.some(x => BY[x].armo);
-  if (e.tipo === 'anim') return idea(e.an, id); callar(); med = null; const vista = e.tipo !== 'quiz' && e.tipo !== 'mia' && e.tipo !== 'afina' && !e.mix, paso = r?.pasos?.[i], AN = e.tipo === 'afina' && Anima.ID[e.an];
+  if (e.tipo === 'anim') return idea(e.an, id); callar(); med = null; const vista = !e.dibu && !['quiz', 'oir', 'melo'].includes(e.tipo) && e.tipo !== 'mia' && e.tipo !== 'afina' && !e.mix, paso = r?.pasos?.[i], aid = e.dibu || e.an, AN = (e.dibu || ['afina', 'melo'].includes(e.tipo)) && Anima.ID[aid];
   const cuerpo = e.mix ? `<p style="font-size:18px;margin-top:8px">${{ alt: 'Los ejercicios se turnan. En una de cada dos vueltas no ves tu línea: escuchate.', tras: 'Vienen en orden sorpresa y con otras vocales. Ves tu línea recién al terminar cada vuelta.', no: 'Orden sorpresa y sin línea. Al final te ponés nota vos y después ves el puntaje.' }[e.ver]}</p><ul class="list" style="margin:14px 0">${e.mix.map(x => `<li class="item">${mini(BY[x])}<span><b>${BY[x].n}</b><small>${BY[x].como[1]}</small></span></li>`).join('')}</ul><p class="msg">Si hoy te sale peor que por separado, está bien: mezclar cuesta más en el momento y ayuda a que quede.</p>`
     : `<p style="font-size:18px;margin-top:8px">${e.para}</p><ol class="steps">${e.como.map(x => `<li>${x}</li>`).join('')}</ol><p class="msg">${e.ojo}</p>`;
   abre(`${barra(r ? `Paso ${i + 1} de ${r.l.length}` : CATS[e.cat] || 'Mezcla', '')}<div class="fbody">${vista ? '<canvas id="demo" class="pic" role="img" aria-label="Ejemplo animado del ejercicio"></canvas><button class="btn alt wide" data-a="demo" style="margin:-8px 0 20px">Ver y oír el ejemplo</button>' : AN ? `<canvas id="ani" class="ani" role="img" aria-label="${AN.n}"></canvas><div class="chips cen" style="margin:12px 0 20px" role="group" aria-label="Oír y ver">${AN.op.map(([v, n], j) => `<button data-a="ao" data-v="${v}" aria-pressed="${!j}">${n}</button>`).join('')}</div>` : `<svg class="pic" viewBox="0 0 320 120" aria-hidden="true">${notas(e, 320, 120, 20)}</svg>`}<h1>${e.n}</h1>${paso ? `<p class="foco"><span class="lab">${paso[0]}</span>${paso[3]}</p>` : f ? `<p class="foco"><span class="lab">Hoy</span>${e.tipo === 'mia' && f.can ? f.can : f.foco}</p>` : ''}${e.prueba ? '<p>La misma prueba del primer día y del último, para ver cuánto cambiaste.</p>' : ''}${cuerpo}${arm ? `<p class="msg"><i class="pt" style="margin:0 8px 0 0"></i>Necesitás audífonos: ${e.aud ? 'la nota fija suena mientras cantás' : 'las otras voces suenan mientras cantás'}.</p>` : !e.tipo && S.guia === 'eco' ? `<p class="soft small">${e.pide ? 'Cantá cuando diga «Tu turno».' : 'Escuchá el ejemplo en silencio y cantá cuando diga «Tu turno».'}</p>` : ''}<p id="err" class="msg" hidden></p></div>
    <div class="ffoot"><button class="btn wide" data-a="va" data-v="${id}">${arm ? 'Tengo audífonos' : 'Empezar'}, ${minT(dura(e))}</button><div class="row" style="justify-content:center">${mic ? `<button class="link" data-a="sinmic" data-v="${id}">${arm ? 'Sin audífonos, sin puntaje' : 'Sin micrófono'}</button>` : ''}${r ? `<button class="link" data-a="salta" data-v="${id}">Saltar</button>` : ''}</div></div>`);
-  if (vista) demo(e); if (AN) { const v = vive($('#ani'), e.an); acc = { ao: (o, b) => { b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); v.toca(o); } }; cierra = () => { v.fin(); callar(); acc = {}; }; }
+  if (vista) demo(e); if (AN) { const v = vive($('#ani'), aid); acc = { ao: (o, b) => { b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); v.toca(o); } }; cierra = () => { v.fin(); callar(); acc = {}; }; }
 }
 // ejemplo animado: una boca y las notas, con sonido
 function demo(e) {
@@ -338,7 +342,7 @@ function demo(e) {
 }
 // ideas animadas
 const base0 = () => clamp(rango().lo + 2, 43, 62);
-const mini2 = cv => { const c = cv.getContext('2d'), k = cv.dataset.an, A = Anima.ID[k]; Anima.cuadro(c, 352, k, A.op.at(['aire', 'cuerdas'].includes(k) ? 0 : -1)[0], A.dur * .42); };
+const mini2 = cv => { const c = cv.getContext('2d'), k = cv.dataset.an, A = Anima.ID[k]; Anima.cuadro(c, 352, k, A.op.at(A.g || ['aire', 'cuerdas'].includes(k) ? 0 : -1)[0], A.dur * .42); };
 function vive(cv, id, alCambio) { // hace andar una animación en un canvas; devuelve controles
   const A = Anima.ID[id], q = devicePixelRatio || 1, c = cv.getContext('2d'), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches; let W = 0, o = A.op[0][0], t0 = performance.now(), raf, una = false, ult = 0;
   const med1 = () => { W = cv.clientWidth; const H = W * Anima.GY / Anima.GX; cv.width = W * q; cv.height = H * q; cv.style.height = H + 'px'; c.setTransform(q, 0, 0, q, 0, 0); Anima.cuadro(c, W, id, o, A.dur * .4); }; med1(); alCambio?.(A.tx(o, 0));
@@ -348,19 +352,19 @@ function vive(cv, id, alCambio) { // hace andar una animación en un canvas; dev
 }
 function idea(k, paso) {
   const A = Anima.ID[k], f = paso && foco(), nx = paso && rut?.l.find(i => i !== paso && !rut.f.includes(i));
-  abre(`${barra(f ? f.dia ? 'La idea de hoy' : 'La idea de la semana' : 'Animación')}<div class="fbody">${f ? `<div class="lab" style="margin-bottom:10px">${f.t}</div>` : ''}<canvas id="ani" class="ani" role="img" aria-label="${A.n}"></canvas><p class="est" id="at" role="status"></p><div class="chips cen" role="group" aria-label="Escuchar y ver">${A.op.map(([v, n], i) => `<button data-a="ao" data-v="${v}" aria-pressed="${!i}">${n}</button>`).join('')}</div><h1 style="margin-top:22px">${A.n}</h1><p style="font-size:18px;margin-top:10px">${A.p}</p>${f ? `<p class="foco"><span class="lab">${f.dia ? 'Hoy' : 'Esta semana'}</span>${f.foco}</p>` : ''}<p class="small soft">Tocá una opción para oírla. Es un dibujo simplificado, no una imagen médica.</p></div>
+  abre(`${barra(f ? f.dia ? 'La idea de hoy' : 'La idea de la semana' : 'Animación')}<div class="fbody">${f ? `<div class="lab" style="margin-bottom:10px">${f.t}</div>` : ''}<canvas id="ani" class="ani" role="img" aria-label="${A.n}"></canvas><p class="est" id="at" role="status"></p><div class="chips cen" role="group" aria-label="Escuchar y ver">${A.op.map(([v, n], i) => `<button data-a="ao" data-v="${v}" aria-pressed="${!i}">${n}</button>`).join('')}</div><h1 style="margin-top:22px">${A.n}</h1><p style="font-size:18px;margin-top:10px">${A.p}</p>${f ? `<p class="foco"><span class="lab">${f.dia ? 'Hoy' : 'Esta semana'}</span>${f.foco}</p>` : ''}<p class="small soft">${A.g ? 'Tocá una opción para verla.' : 'Tocá una opción para oírla.'} Es un dibujo simplificado, no una imagen médica.</p></div>
   <div class="ffoot">${paso ? `<button class="btn wide" data-a="ideaok" data-v="${paso}">${nx ? `Sigue: ${X(nx).n}` : 'Listo'}</button>` : '<button class="btn wide" data-a="sale">Listo</button>'}</div>`);
   const v = vive($('#ani'), k, x => { const p = $('#at'); if (p && p.textContent !== x) p.textContent = x; });
   acc = { ao: (o, b) => { b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); v.toca(o); } }; cierra = () => { v.fin(); callar(); acc = {}; };
 }
 let ocupado = false;
 async function va(id, mic = true) {
-  if (ocupado) return; const e = X(id), den = !full.hidden; audio(); if (e.tipo === 'quiz' || e.tipo === 'aire') { sesion('playback'); mic = false; }
+  if (ocupado) return; const e = X(id), den = !full.hidden; audio(); if (['quiz', 'oir', 'aire', 'pasos'].includes(e.tipo)) { sesion('playback'); mic = false; }
   if (mic) {
     ocupado = true; try { await micOn(); } catch (x) { const p = $('#err'); if (p) { p.textContent = micErr(x) + ((e.tipo && !e.nota) ? '' : ' También podés practicar sin micrófono.'); p.hidden = false; p.scrollIntoView({ block: 'center' }); } return; } finally { ocupado = false; }
     if (den ? full.hidden : tab !== 'cal') return micOff();
   } else micOff();
-  despierta(true); const f = { aire: respira, sosten, quiz, mia, afina }[e.tipo]; f ? f(e, mic) : canta(e, mic, med);
+  despierta(true); const f = { aire: respira, pasos, sosten, quiz: ES.corre, oir: ES.corre, melo: ES.melo, mia, afina }[e.tipo]; f ? f(e, mic) : canta(e, mic, med);
 }
 const lee1 = (e, v) => v == null ? '–' : e.tipo === 'sosten' ? `${(+v).toFixed(1)} s` : Math.round(v);
 function fin(e, s, t, html, o = {}) { // s: 0-100 o null. o.partes: puntaje por ejercicio de una mezcla. o.v: marca en segundos
@@ -371,8 +375,8 @@ function fin(e, s, t, html, o = {}) { // s: 0-100 o null. o.partes: puntaje por 
   if (enProg && !R.f.includes(e.id)) { R.f.push(e.id); R.h++; }
   if (rama && e.prueba) { const v = o.v ?? s, z = R.pr[nv][k0 ? 'b' : 'a']; if (v != null) z[id] = v; const a = R.pr[nv].a[id]; if (k0 && a != null && v != null) extra = `<p class="foco"><span class="lab">Día 1 y hoy</span>${lee1(e, a)} → ${lee1(e, v)}</p>`; }
   const ult = R && R.f.length >= R.l.length, sig = R && R.l.find(i => !R.f.includes(i)); cerrarRut(); if (ult && rama) av = avanza(R); save(); callar(); micOff(); despierta(false);
-  const cierre = !ult ? '' : R.pasos ? `<h2>${R.id === 'enf' ? 'Voz en reposo' : 'Voz lista'}</h2><p>¿Cómo la sentís ahora?</p><div class="chips" id="qq">${['Mejor', 'Igual', 'Peor'].map(x => `<button data-a="quedo" data-v="${x}" aria-pressed="false">${x}</button>`).join('')}</div><p id="qr" role="status"></p>` : R.afi ? '<h2>Terminaste los cuatro</h2><p>Repetilos otro día: volver después de un descanso ayuda más que insistir hoy.</p>' : !rama ? `<h2>Terminaste la rutina de hoy</h2><p>Quedate con la idea: ${ideaHoy().foco.toLowerCase().replace(/^que /, 'que ')}</p><p><b>Más tarde:</b> ${ideaHoy().hueco}</p>` : !av ? '<h2>Este día queda pendiente</h2><p>Hiciste menos de la mitad de los ejercicios. Mañana lo repetimos.</p>' : R.ks[nv] >= DIAS ? resumen(rama, R, nv) : `<h2>Terminaste el día ${k0 + 1} de ${DIAS}</h2><p>${k0 === 0 && facil(rama, R, nv) ? `Las pruebas te salieron muy bien. Si te resultó fácil, probá directo el nivel ${NIVELES[nv + 1].toLowerCase()}.` : R.ks[nv] % 5 ? 'Tomá agua y dejá descansar la voz un rato.' : `Cerraste la semana. La próxima es «${SEMANAS[R.ks[nv] / 5][0].toLowerCase()}»: ${SEMANAS[R.ks[nv] / 5][1].toLowerCase()}`}</p>`;
-  abre(`${barra(e.n)}<div class="fbody">${s == null ? '' : `<div class="score">${s}</div><p style="font-size:20px;font-weight:600;margin-top:10px">${s >= 85 ? 'Muy afinado' : s >= 65 ? 'Buen trabajo' : s >= 40 ? 'Vas tomando forma' : 'Con calma, esto se entrena'}${prev.length ? `. Tu promedio era ${Math.round(avg(prev))}.` : '.'}</p>`}${extra}${html}${cierre}</div>
+  const cierre = !ult ? '' : R.pasos ? `<h2>${R.id === 'enf' ? 'Voz en reposo' : R.id === 'cue' ? 'Cuerpo listo' : 'Voz lista'}</h2><p>¿Cómo la sentís ahora?</p><div class="chips" id="qq">${['Mejor', 'Igual', 'Peor'].map(x => `<button data-a="quedo" data-v="${x}" aria-pressed="false">${x}</button>`).join('')}</div><p id="qr" role="status"></p>` : R.afi ? '<h2>Terminaste los cuatro</h2><p>Repetilos otro día: volver después de un descanso ayuda más que insistir hoy.</p>' : !rama ? `<h2>Terminaste la rutina de hoy</h2><p>Quedate con la idea: ${ideaHoy().foco.toLowerCase().replace(/^que /, 'que ')}</p><p><b>Más tarde:</b> ${ideaHoy().hueco}</p>` : !av ? '<h2>Este día queda pendiente</h2><p>Hiciste menos de la mitad de los ejercicios. Mañana lo repetimos.</p>' : R.ks[nv] >= DIAS ? resumen(rama, R, nv) : `<h2>Terminaste el día ${k0 + 1} de ${DIAS}</h2><p>${k0 === 0 && facil(rama, R, nv) ? `Las pruebas te salieron muy bien. Si te resultó fácil, probá directo el nivel ${NIVELES[nv + 1].toLowerCase()}.` : R.ks[nv] % 5 ? 'Tomá agua y dejá descansar la voz un rato.' : `Cerraste la semana. La próxima es «${SEMANAS[R.ks[nv] / 5][0].toLowerCase()}»: ${SEMANAS[R.ks[nv] / 5][1].toLowerCase()}`}</p>`;
+  abre(`${barra(e.n)}<div class="fbody">${s == null ? '' : `<div class="score">${s}</div><p style="font-size:20px;font-weight:600;margin-top:10px">${o.ti ? o.ti : s >= 85 ? 'Muy afinado' : s >= 65 ? 'Buen trabajo' : s >= 40 ? 'Vas tomando forma' : 'Con calma, esto se entrena'}${prev.length ? `. Tu promedio era ${Math.round(avg(prev))}.` : '.'}</p>`}${extra}${html}${cierre}</div>
    <div class="ffoot">${sig ? `<button class="btn wide" data-a="sig" data-v="${sig}">Sigue: ${X(sig).n}</button>` : av && R.ks[nv] >= DIAS ? `<button class="btn wide" data-a="pver" data-v="${rama.id}|${Math.min(2, nv + 1)}">${nv < 2 ? `Ver el nivel ${NIVELES[nv + 1].toLowerCase()}` : 'Volver al programa'}</button>` : '<button class="btn wide" data-a="sale">Listo</button>'}<button class="link" style="justify-self:center" data-a="${med ? 'calva' : 'ver2'}" data-v="${med ? '' : e.id}">Repetir</button></div>`, 'redf');
 }
 const facil = (p, R, nv) => nv < 2 && !p.fija && p.niv[nv].test.split(' ').every(i => R.pr[nv].a[i] >= 85);
@@ -513,17 +517,28 @@ function canta(e, mic, op) {
 let acc = {};
 
 // ================= respiración guiada
+function lienzoA(cv) { // canvas listo para un dibujo animado que maneja otro reloj
+  const c = cv.getContext('2d'); let W0 = 0; return (...a) => { const W = cv.clientWidth; if (!W) return; if (W !== W0) { W0 = W; const q = devicePixelRatio || 1, H = W * Anima.GY / Anima.GX; cv.style.height = H + 'px'; cv.width = W * q; cv.height = H * q; c.setTransform(q, 0, 0, q, 0, 0); } Anima.cuadro(c, W, ...a); };
+}
+function pasos(e) { // consignas de cuerpo con dibujo y reloj
+  const N = e.pasos.length; let i = -1, t = 0, prev = performance.now(), pausa = false, raf, tot = 0, d = null;
+  abre(`${barra(e.n, '')}<div class="breath dib"><canvas id="bd" class="ani" aria-hidden="true"></canvas><div role="status"><h1 id="pt1"></h1><p id="pt2"></p></div><b id="cu"></b></div><div class="ctl"><button data-a="pausa"><span class="round play">${ic('pausa')}</span><span id="pl">Pausa</span></button><button data-a="pasig"><span class="round">${ic('sig')}</span>Siguiente</button></div>`, 'stage'); const L = lienzoA($('#bd'));
+  const va = () => { if (++i >= N) { cancelAnimationFrame(raf); fin(e, null, tot, '<h1>Listo</h1><p style="margin-top:12px">Caminá unos pasos y fijate qué se mantiene solo.</p>'); return false; } t = 0; d = e.pasos[i]; $('#pt1').textContent = d[1]; $('#pt2').textContent = d[2]; $('#sub').textContent = `${i + 1} de ${N}`; tono(i ? 67 : 60, ctx.currentTime + .02, .25, .12); navigator.vibrate?.(30); return true; };
+  const alt = on => { pausa = on; $('.ctl .play').innerHTML = ic(on ? 'play' : 'pausa'); $('#pl').textContent = on ? 'Seguir' : 'Pausa'; }; if (!va()) return;
+  (function paso() { raf = requestAnimationFrame(paso); const n = performance.now(), dt = Math.min(.25, (n - prev) / 1000); prev = n; if (pausa) return; t += dt; tot += dt; if (t >= d[0] && !va()) return; $('#cu').textContent = Math.ceil(d[0] - t); L(d[3], d[4], t % Anima.ID[d[3]].dur); })();
+  acc = { pausa: () => alt(!pausa), pasig: va, oculta: () => alt(true) }; cierra = () => { cancelAnimationFrame(raf); acc = {}; };
+}
 function respira(e) {
   const P = (e.series || Array(e.reps).fill(e.fases)).flatMap((f, i) => f.map(x => [...x, i])), N = e.series?.length || e.reps, TX = { in: 'Inhalá', hold: 'Sostené sin apretar', out: 'Soltá el aire', s: 'Ssss parejo', pulse: 'S, s, s, s' };
-  abre(`${barra(e.n, '')}<div class="breath"><svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="142" pathLength="36" class="o1"/><circle id="aro" cx="150" cy="150" r="60" pathLength="24"/></svg><div role="status"><b id="cu">3</b><span id="fa">Preparate</span></div></div><div class="ctl"><button data-a="pausa"><span class="round play">${ic('pausa')}</span><span id="pl">Pausa</span></button></div>`, 'stage');
-  let i = -1, t = 0, prev = performance.now(), pausa = false, raf, tot = 0, ps = -1; const E0 = [['pre', 3, 0], ...P]; i = 0;
+  abre(`${barra(e.n, '')}${e.dibu ? '<div class="breath dib"><canvas id="bd" class="ani" aria-hidden="true"></canvas>' : '<div class="breath"><svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="142" pathLength="36" class="o1"/><circle id="aro" cx="150" cy="150" r="60" pathLength="24"/></svg>'}<div role="status"><b id="cu">3</b><span id="fa">Preparate</span></div></div><div class="ctl"><button data-a="pausa"><span class="round play">${ic('pausa')}</span><span id="pl">Pausa</span></button></div>`, 'stage');
+  let i = 0, t = 0, prev = performance.now(), pausa = false, raf, tot = 0, ps = -1; const E0 = [['pre', 3, 0], ...P], L = e.dibu && lienzoA($('#bd')), lleno = P[0][0] !== 'in';
   const suena = f => tono(f === 'in' ? 67 : f === 'hold' ? 64 : 60, ctx.currentTime + .02, .25, .12);
   (function paso() {
     raf = requestAnimationFrame(paso); const n = performance.now(), dt = Math.min(.25, (n - prev) / 1000); prev = n; if (pausa) return; t += dt; tot += dt;
     let [f, d, k] = E0[i]; if (t >= d) { t -= d; i++; ps = -1; if (i >= E0.length) { cancelAnimationFrame(raf); return fin(e, null, tot, '<h1>Bien respirado</h1><p style="margin-top:12px">Quedate un momento con esa sensación de costillas abiertas y hombros sueltos.</p>'); } [f, d, k] = E0[i]; suena(f); navigator.vibrate?.(30); }
     const u = t / d, s = Math.floor(t); if (f === 'pulse' && s !== ps) { ps = s; tono(60, ctx.currentTime + .01, .08, .12); }
-    $('#aro').setAttribute('r', f === 'pre' ? 60 : f === 'in' ? 60 + 80 * Math.sin(u * Math.PI / 2) : f === 'hold' ? 140 : f === 'pulse' ? 140 - 80 * (s + Math.min(1, (t - s) * 4)) / d : 140 - 80 * u);
-    $('#cu').textContent = Math.ceil(d - t); $('#fa').textContent = TX[f] || 'Preparate'; $('#sub').textContent = `Vuelta ${k + 1} de ${N}`;
+    const ai = f === 'pre' ? lleno ? Math.sin(Math.min(1, u) * Math.PI / 2) : 0 : f === 'in' ? Math.sin(u * Math.PI / 2) : f === 'hold' ? 1 : f === 'pulse' ? 1 - (s + Math.min(1, (t - s) * 4)) / d : 1 - u; if (L) L(e.dibu, 'ok', tot, ai, !['pre', 'in', 'hold'].includes(f)); else $('#aro').setAttribute('r', 60 + 80 * ai);
+    $('#cu').textContent = Math.ceil(d - t); $('#fa').textContent = TX[f] || (lleno ? 'Tomá aire' : 'Preparate'); $('#sub').textContent = `Vuelta ${k + 1} de ${N}`;
   })();
   const alt = on => { pausa = on; $('.ctl .play').innerHTML = ic(on ? 'play' : 'pausa'); $('#pl').textContent = on ? 'Seguir' : 'Pausa'; };
   acc = { pausa: () => alt(!pausa), oculta: () => alt(true) }; cierra = () => { cancelAnimationFrame(raf); acc = {}; };
@@ -548,20 +563,6 @@ function sosten(e, mic) {
 }
 
 // ================= oído
-function quiz(e) {
-  const O = { sube: [['1', 'Sube'], ['-1', 'Baja']], inter: [['2', 'Paso corto'], ['4', 'Tercera'], ['7', 'Quinta'], ['12', 'Octava']], modo: [['4', 'Mayor'], ['3', 'Menor']], grado: [['0', 'Primera'], ['4', 'Tercera'], ['7', 'Quinta'], ['11', 'Séptima']] }[e.quiz];
-  let i = 0, ok = 0, dif = 7, P, to, t0 = performance.now(), libre = false; const g = rango(), base = clamp(Math.round((g.lo + g.hi) / 2) - 3, 50, 70);
-  abre(`${barra(e.n, '')}<div class="breath"><button class="btn" data-a="otra" style="font-size:22px;padding:22px 34px">Escuchar otra vez</button></div><div class="turn" id="turn" role="status"></div><div class="fbody" style="flex:none"><div class="opts">${O.map(([v, n]) => `<button data-a="resp" data-v="${v}">${n}</button>`).join('')}</div></div>`, 'stage');
-  const toca = () => { callar(); const t = ctx.currentTime + .15; if (e.quiz === 'modo') [0, P.v, 7].forEach(n => tono(P.r + n, t, 1.8, .18)); else if (e.quiz === 'grado') { [0, 4, 7].forEach(n => tono(P.r + n, t, 1.1, .16)); tono(P.r + P.v, t + 1.35, 1.2, .32); } else { tono(P.r, t, .7, .3); tono(P.r + P.v, t + .8, .9, .3); } };
-  const nueva = () => { i++; libre = true; const r = base + Math.floor(Math.random() * 7) - 3; P = e.quiz === 'sube' ? { r, v: rnd([1, -1]) * dif } : { r, v: +rnd(O)[0] }; full.querySelectorAll('.opts button').forEach(b => b.className = ''); $('#turn').textContent = '¿Qué oíste?'; $('#sub').textContent = `Pregunta ${i} de ${e.reps}`; toca(); };
-  acc = { otra: () => P && toca(), resp: v => {
-    if (!libre) return; libre = false; const b = e.quiz === 'sube' ? String(Math.sign(P.v)) : String(P.v), bien = v === b; if (bien) ok++; if (e.quiz === 'sube') dif = clamp(dif + (bien ? -1 : 2), 1, 9);
-    full.querySelectorAll('.opts button').forEach(x => x.className = x.dataset.v === b ? 'bien' : x.dataset.v === v ? 'mal' : ''); $('#turn').textContent = bien ? 'Correcto' : `Era ${O.find(o => o[0] === b)[1].toLowerCase()}`;
-    if (!bien) toca(); to = setTimeout(() => i < e.reps ? nueva() : fin(e, Math.round(ok / e.reps * 100), (performance.now() - t0) / 1000, `<p>Acertaste ${ok} de ${e.reps}.${e.quiz === 'sube' ? ` Llegaste a distinguir ${dif === 1 ? 'un semitono, la distancia más pequeña del piano' : dif + ' semitonos de distancia'}.` : ''}</p>`), bien ? 900 : 2300);
-  } };
-  cierra = () => { clearTimeout(to); acc = {}; }; to = setTimeout(nueva, 500);
-}
-
 // ================= medir el rango
 async function mideRango() {
   abre(`${barra('Medir mi voz')}<div class="fbody"><h1>Dos notas y listo</h1><ol class="steps"><li>Buscá un lugar en silencio y poné el teléfono a unos 30 cm.</li><li>Cantá una «a» cómoda y bajá poco a poco hasta tu nota más grave.</li><li>Después subí con «uu» hasta tu nota más aguda, sin forzar.</li></ol><p class="msg">Si duele o raspa, ya te pasaste: quedate con la anterior. Esto se mide de nuevo cuando quieras.</p><p id="err" class="msg" hidden></p></div><div class="ffoot"><button class="btn wide" data-a="mide">Empezar</button><button class="link" style="justify-self:center" data-a="manual">Ajustar a mano</button></div>`);
@@ -691,7 +692,7 @@ async function lista() {
 // ================= acciones
 function repinta() { const x = $('.chips.scroll')?.scrollLeft, d = document.activeElement?.dataset, a = d?.a, v = d?.v; pinta(); if ($('.chips.scroll')) $('.chips.scroll').scrollLeft = x; if (a) [...app.querySelectorAll(`[data-a="${a}"]`)].find(b => b.dataset.v === v)?.focus({ preventScroll: true }); }
 const A = {
-  tab: ir, sale, ver: id => { rut = null; if (tab === 'libre') libreOff(); ver(id); }, ver2: ver, va: id => va(id), sinmic: id => va(id, false), rango: () => { if (tab === 'libre') libreOff(); mideRango(); }, manual: () => { if (tab === 'libre') libreOff(); manual(); }, pver, pva, tema, fuentes, bases, calen, afn: v => { S.afn = +v; save(); repinta(); if (tab === 'libre') { const b = app.querySelector(`[data-a=afn][data-v="${v}"]`); b?.scrollIntoView({ block: 'center' }); } }, afi: () => { rut = { id: 'afi', afi: 1, l: NAFI.filter(e => e.nv === S.afn).map(e => e.id), f: [], h: 0 }; if (tab === 'libre') libreOff(); ver(rut.l[0]); },
+  tab: ir, sale, ver: id => { rut = null; if (tab === 'libre') libreOff(); ver(id); }, ver2: ver, va: id => va(id), sinmic: id => va(id, false), rango: () => { if (tab === 'libre') libreOff(); mideRango(); }, manual: () => { if (tab === 'libre') libreOff(); manual(); }, pver, pva, tema, fuentes, bases, calen, afn: v => { S.afn = +v; save(); repinta(); if (tab === 'libre') { const b = app.querySelector(`[data-a=afn][data-v="${v}"]`); b?.scrollIntoView({ block: 'center' }); } }, afi: () => { rut = { id: 'afi', afi: 1, l: NAFI.filter(e => e.nv === S.afn && !e.mas).map(e => e.id), f: [], h: 0 }; if (tab === 'libre') libreOff(); ver(rut.l[0]); },
   vozhoy: v => { S.vh = { d: dia(), v }; save(); repinta(); }, hueco: () => { rutina().hu = true; save(); repinta(); }, noche: v => { const r = rutina(); r.no = +v; S.ideas[r.et + '-' + r.id] = +v; save(); repinta(); }, quedo: (v, b) => { b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#qr').textContent = { Mejor: 'Perfecto. Aprovechá para cantar ahora.', Igual: 'Es normal. Probá una canción suave y fijate cómo responde.', Peor: 'Entonces hoy descansá. Si te pasa seguido, consultá a un profesional de la voz.' }[v]; }, idea: k => { rut = null; idea(k); }, ideaok: id => { const r = rut; if (r && !r.f.includes(id)) r.f.push(id); save(); const n = r?.l.find(i => !r.f.includes(i)); n ? ver(n) : sale(); }, timbre: v => { S.timbre = v; save(); pinta(); audio(); callar(); ejemplo({ id: 'a3' }, [0, 4, 7].map((n, i) => ({ t: ctx.currentTime + .1 + i * .5, d: .5, a: base0() + n + 5, b: base0() + n + 5, s: 'la' }))); }, toca: tocar, lmic, graba,
   rutina: () => { const r = rutina(), i = r.l.find(x => !r.f.includes(x)); rut = r; if (i) ver(i); }, rut1: id => { rut = rutina(); ver(id); }, sig: ver,
   salta: id => { const r = rut; if (!r) return sale(); if (!r.f.includes(id)) r.f.push(id); const n = r.l.find(i => !r.f.includes(i)); if (r === S.hoy) cerrarRut(); else if (!n) { if (!r.ks) return sale(); const id = r.id, ok = avanza(r); save(); if (!ok) return sale(); return pver(id); } save(); n ? ver(n) : sale(); },
@@ -711,8 +712,8 @@ document.addEventListener('change', x => { if (x.target.id === 'vol') tocar(60);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { acc.oculta?.(); if (tab === 'libre' && stream && full.hidden) lmic(); } else { if (full.hidden && tab === 'hoy') pinta(); if (!full.hidden && acc.pausa) despierta(true); } });
 document.addEventListener('keydown', x => { if (x.key === 'Escape' && !full.hidden) sale(); });
 // ================= componer y curso
-const H = { $, esc, clamp, nom, nomO, dia, ic, idb, abre, sale, barra, full, NIVELES, audio, corte, sesion, micOn, micOff, micErr, oye, lienzo, callar, despierta, tocar, rango, save, ir, suma: (_, t) => { S.hist.push({ d: dia(), e: 'libre', s: null, t: Math.round(t) }); save(); }, get S() { return S; }, get ctx() { return ctx; }, get master() { return master; }, get stream() { return stream; }, set acc(v) { acc = v; }, set cierra(f) { cierra = f; } };
-const TL = Taller(H); Object.assign(A, TL.A);
+const H = { $, esc, clamp, nom, nomO, dia, ic, idb, abre, sale, barra, full, NIVELES, audio, corte, sesion, micOn, micOff, micErr, oye, lienzo, callar, despierta, tocar, rango, save, ir, suma: (_, t) => { S.hist.push({ d: dia(), e: 'libre', s: null, t: Math.round(t) }); save(); }, get S() { return S; }, get ctx() { return ctx; }, get master() { return master; }, get stream() { return stream; }, fin, repinta, anotaT: (e, t) => { S.hist.push({ d: dia(), e, s: null, t: Math.round(t) }); save(); }, get acc() { return acc; }, set acc(v) { acc = v; }, set cierra(f) { cierra = f; } };
+const TL = Taller(H), ES = Escucha(H); Object.assign(A, TL.A, ES.A);
 try { localStorage.removeItem('zubs.uso'); } catch { }
 // instalar desde Chrome en Android
 let ins = null; addEventListener('beforeinstallprompt', x => { x.preventDefault(); ins = x; if (tab === 'hoy' && full.hidden && !stream) repinta(); }); addEventListener('appinstalled', () => { ins = null; if (tab === 'hoy' && full.hidden) repinta(); });

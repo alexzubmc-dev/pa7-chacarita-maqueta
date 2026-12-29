@@ -248,10 +248,10 @@ const EX = [
   // ---------- Oído
   { id: 'o1', cat: 'oido', tipo: 'quiz', quiz: 'sube', n: '¿Sube o baja?', reps: 10,
     para: 'Oír la dirección de una melodía. Es el primer paso para afinar.',
-    como: ['Vas a oír dos notas.', 'Decí si la segunda es más aguda o más grave.', 'Se vuelve más difícil al acertar.'], ojo: 'Tararealas antes de responder: tu voz ayuda al oído.' },
+    como: ['Vas a oír dos notas, cada vez con otro instrumento.', 'Decí si la segunda es más aguda o más grave.', 'Se vuelve más difícil al acertar.'], ojo: 'Tararealas antes de responder: tu voz ayuda al oído.' },
   { id: 'o2', cat: 'oido', tipo: 'quiz', quiz: 'inter', n: '¿Qué distancia?', reps: 10,
     para: 'Reconocer saltos comunes para aprender canciones más rápido.',
-    como: ['Vas a oír dos notas.', 'Elegí qué tan lejos están.', 'Compará: paso corto, tercera, quinta u octava.'], ojo: 'La octava suena como la misma nota, más aguda.' },
+    como: ['Vas a oír dos notas.', 'Elegí qué tan lejos están.', 'Si fallás, compará lo que elegiste con lo que sonó.'], ojo: 'La octava suena como la misma nota, más aguda.' },
   { id: 'o3', cat: 'oido', tipo: 'quiz', quiz: 'modo', n: '¿Mayor o menor?', reps: 10,
     para: 'Distinguir el ánimo de un acorde.',
     como: ['Vas a oír un acorde.', 'Mayor suena abierto y claro. Menor, más oscuro.', 'Respondé por sensación.'], ojo: 'Si dudás, repetilo y tarareá la nota del medio.' },

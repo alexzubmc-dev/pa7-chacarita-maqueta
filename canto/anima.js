@@ -97,8 +97,8 @@ const Anima = (() => {
       eti: [[0, 23.8, 'Graves'], [36, 23.8, 'Agudos']], tx: o => o === 'b' ? 'Más filo, se oye más' : 'La energía queda abajo', son: (h, o) => h.canta([[6, 2.6]], 'e', { brillo: o === 'b', reg: o === 'b' ? 'p' : 'c' }) },
   };
   // dibuja un cuadro en un canvas ya escalado; W ancho en px
-  function cuadro(c, W, id, o, t) {
-    const A = ID[id], z = W / GX, H = GY * z; c.clearRect(0, 0, W, H + 8); puntos(c, 0, 0, z, A.f(o, t));
+  function cuadro(c, W, id, o, t, u, sale) { // con u (cuánto aire hay), el dibujo sigue al ejercicio
+    const A = ID[id], [gx, gy] = A.g || [GX, GY], z = W / gx, H = gy * z; c.clearRect(0, 0, W, H + 8); puntos(c, 0, 0, z, u == null ? A.f(o, t) : A.u(o, u, t, sale), gx, gy);
     if (A.eti) { c.font = `${Math.max(12, W * .036)}px Space Mono,monospace`; c.textBaseline = 'bottom'; for (const [x, y, s] of A.eti) { const w = c.measureText(s).width, X = Math.min(x * z, W - w - 6), k = Math.max(12, W * .036); c.fillStyle = '#111112'; c.fillRect(X - 1, y * z - k * 1.15, w + 8, k * 1.3); c.fillStyle = '#d8d8da'; c.fillText(s, X + 3, y * z); } }
   }
   return { ID, cuadro, puntos, boca, VOC, GX, GY };

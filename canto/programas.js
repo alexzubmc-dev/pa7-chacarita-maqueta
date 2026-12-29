@@ -88,7 +88,7 @@ const NUEVOS = [
   // ---------- Oído
   { id: 'o6', cat: 'oido', tipo: 'quiz', quiz: 'grado', n: '¿Qué lugar de la escala?', reps: 10,
     para: 'Reconocer si una nota descansa o empuja. Es lo que permite sacar melodías de oído.',
-    como: ['Escuchás un acorde y después una nota.', 'La primera suena a casa. La quinta, abierta. La séptima pide subir.', 'Elegí cuál es.'], ojo: 'Cantá la nota y bajá hasta sentir que llegaste a casa. Contá los pasos.' },
+    como: ['Escuchás cuatro acordes y después una nota.', 'La 1 suena a casa. La 5, abierta. La 7 pide subir.', 'Elegí qué lugar ocupa.'], ojo: 'Cantá la nota y bajá hasta sentir que llegaste a casa. Contá los pasos.' },
   { id: 'o7', cat: 'oido', n: 'Cantá el salto', bpm: 72, reps: 8, syl: 'la', gen: 2, pide: 1, ciego: 1, zona: .25,
     para: 'Producir una distancia sin haberla oído antes: imaginarla y cantarla.',
     como: ['Oís solo la primera nota.', 'La pantalla te pide un salto, por ejemplo «quinta arriba».', 'Cantá las dos notas. Después aparecen las barras.'], ojo: 'Truco: la cuarta es el salto antes de «feliz» en el «Cumpleaños feliz». La quinta, el salto en el medio de «Estre-llita».' },
