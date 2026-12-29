@@ -1,8 +1,8 @@
 // Primero la red (para recibir mejoras), y si no hay internet, la copia guardada.
-const C = 'entona-4';
-const F = ['./', 'index.html', 'estilo.css', 'pitch.js', 'datos.js', 'programas.js', 'rutinas.js', 'anima.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const C = 'zubs-1';
+const F = ['./', 'index.html', 'estilo.css', 'pitch.js', 'datos.js', 'programas.js', 'rutinas.js', 'anima.js', 'componer.js', 'curso.js', 'taller.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('entona-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^(entona|zubs)-/.test(x) && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith('http')) return;
   e.respondWith(fetch(e.request).then(r => {
