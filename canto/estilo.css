@@ -134,3 +134,25 @@ audio{width:100%;height:44px}
 .cla .pic{background:#111112;margin-bottom:16px}.chips .osc[aria-pressed=false]{background:var(--card)}
 @media(max-width:350px){#nav button{font-size:12px}#nav span{width:42px;height:42px}#nav{width:97vw}.step{gap:5px}.tit{font-size:33px}}
 .cla .pic{margin-bottom:12px}.chips.scroll{position:relative}
+
+/* programas por nivel, ejemplos y animaciones */
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;font:14px/1.3 var(--mono)}.tres>span{display:grid;gap:4px;color:var(--soft)}.tres small{font-size:13px}.tres .act{color:#fff}
+.tres i{height:8px;border-radius:9px;background:linear-gradient(90deg,#fff var(--v),var(--mid) var(--v))}
+.tres3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.tres3 button{padding:0 4px;font-size:14px}
+.foco{border-inline-start:4px solid var(--red);padding:2px 0 2px 14px;margin:16px 0;font-size:18px;line-height:1.4}.foco .lab{display:block;font-size:13px;color:var(--soft);margin-bottom:2px}
+.ani{display:block;width:100%;border-radius:18px;background:#111112}.cen{justify-content:center}#demo{background:#1a1a1c}
+.anis button{width:176px;text-align:start;justify-items:start}.anis canvas{width:176px;height:96px;border-radius:14px;background:var(--card)}
+#full .card{background:#1f1f21;box-shadow:none;margin-bottom:10px}#full.redf .card{background:#d3d3d5}
+.sem summary span{display:grid;gap:2px}.sem small{font:13px var(--mono);color:var(--soft);text-transform:none}.sem.hoy small::before,.sem.si small::before{content:"";display:inline-block;width:9px;height:9px;border-radius:9px;background:var(--red);margin-inline-end:7px}.sem.si small::before{background:#fff}
+.ejs{list-style:none;margin:0;padding:0}.ejs li{background:var(--lift);border-radius:99px;padding:6px 12px;font-size:14px}
+.fu small{display:block;font-size:14px;color:var(--soft);margin-bottom:8px}.fu>b{display:none}.fu a{color:inherit;display:inline-block;padding:10px 0}
+.comp{display:grid;grid-template-columns:1fr auto auto;gap:18px;align-items:end;padding:12px 0;border-top:1px solid #b9b9bc}.comp span{font-size:13px;text-align:end}.comp i{display:block;font:900 34px/1 var(--dot)}
+@media(max-width:350px){.tres3 button{font-size:12px}}
+
+/* idea del día, calentamientos y entrenamiento del afinador */
+.idea canvas{display:block;width:100%;height:auto;border-radius:18px;margin:12px 0 16px}.idea .tit{margin:0 0 6px}
+.dia{list-style:none;margin:18px 0 8px;padding:0}.dia li{display:grid;grid-template-columns:22px 1fr;gap:12px;padding-bottom:18px;position:relative}.dia li>i{width:14px;height:14px;border-radius:99px;border:3px solid var(--soft);margin-top:5px}.dia li:not(:last-child)::before{content:"";position:absolute;inset-inline-start:9px;top:28px;bottom:-2px;border-inline-start:2px dotted var(--soft)}.dia .ok1>i{background:var(--red);border-color:var(--red)}.dia p{margin:4px 0 10px}
+.cal1{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;text-align:start}.cal1 b{display:block;font-size:20px;margin:4px 0}.cal1 small{font-size:14px;color:var(--soft)}.cal1 .num{text-align:center;line-height:1}.cal1 .num small{display:block;font:14px var(--mono)}.cal1.cla small{color:inherit}
+#casc{display:block;width:100%;flex:1;min-height:220px}
+.puntos{position:relative;height:76px;margin:18px 0 4px;border-radius:18px;background:linear-gradient(90deg,transparent calc(50% - 1px),#8b8b90 0 calc(50% + 1px),transparent 0),#c2c2c5}.puntos i{position:absolute;inset-inline-start:var(--x);width:16px;height:16px;margin-inline-start:-8px;border-radius:99px;background:#111112}.puntos i:nth-child(3n+1){top:10px}.puntos i:nth-child(3n+2){top:30px}.puntos i:nth-child(3n){top:50px}.puntos .fu{background:var(--red)}
+#pie{min-height:84px}
