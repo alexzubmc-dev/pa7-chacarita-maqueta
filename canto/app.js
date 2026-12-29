@@ -20,7 +20,7 @@ const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</
 
 BY.libre = { id: 'libre', cat: 'cancion', n: 'Canto libre' };
 // ================= datos guardados en el teléfono
-const KEY = 'entona.v1', BASE = { rango: null, rangos: [], hist: [], rutinas: [], etapa: 0, mins: 15, guia: 'eco', vol: .7, lat: 0, aire: 0, hoy: null, prog: {}, cal: null, timbre: 'voz', marcas: {}, ideas: {}, afn: 0, vh: null, canc: [], curso: {}, cursod: null, tope: 60 };
+const KEY = 'entona.v1', BASE = { rango: null, rangos: [], hist: [], rutinas: [], etapa: 0, mins: 15, guia: 'eco', vol: .7, lat: 0, aire: 0, hoy: null, prog: {}, cal: null, timbre: 'voz', marcas: {}, ideas: {}, afn: 0, vh: null, canc: [], curso: {} };
 let S = { ...BASE }, okSave = true;
 Object.defineProperty(BY.f2, 'pat', { get: () => [[0, 5, todo()]] }); Object.defineProperty(BY.f3, 'pat', { get: () => [[todo(), 5, 0]] });
 const todo = () => clamp(rango().hi - rango().lo - 2, 5, 30); // casi todo tu rango
@@ -50,8 +50,7 @@ function limpia(o) { // valida lo leído, también al importar una copia
   if (o.cal && ESCALAS.includes(o.cal.e)) r.cal = { e: o.cal.e, ini: Math.round(num(o.cal.ini, 48, 33, 96)), fin: Math.round(num(o.cal.fin, 67, 33, 96)), bpm: Math.round(num(o.cal.bpm, 90, 40, 200)), baja: o.cal.baja !== false };
   if (o.hoy && esDia(o.hoy.d) && Array.isArray(o.hoy.l)) r.hoy = { d: o.hoy.d, l: o.hoy.l.filter(X), f: (Array.isArray(o.hoy.f) ? o.hoy.f : []).filter(X), c: !!o.hoy.c, m: r.mins, et: Math.round(num(o.hoy.et, r.etapa, 0, 9)), id: Math.round(num(o.hoy.id, 0, 0, 2)), v: o.hoy.v ? 1 : 0, hu: !!o.hoy.hu, no: [0, 1, 2].includes(o.hoy.no) ? o.hoy.no : null };
   r.ideas = {}; for (const k in o.ideas || {}) if (/^\d-[012]$/.test(k)) r.ideas[k] = Math.round(num(o.ideas[k], 1, 0, 2)); r.afn = Math.round(num(o.afn, 0, 0, 2)); r.vh = o.vh && esDia(o.vh.d) && VOZHOY.some(x => x[0] === o.vh.v) ? { d: o.vh.d, v: o.vh.v } : null;
-  r.canc = limpiaC(o.canc); r.curso = {}; for (const k in o.curso || {}) if (CAMINO.includes(k)) r.curso[k] = Math.round(num(o.curso[k], 1, 1, 2)); r.cursod = o.cursod && esDia(o.cursod) ? o.cursod : null;
-  r.tope = [0, 30, 45, 60, 90].includes(o.tope) ? o.tope : 60;
+  r.canc = limpiaC(o.canc); r.curso = {}; for (const k in o.curso || {}) if (CAMINO.includes(k)) r.curso[k] = Math.round(num(o.curso[k], 1, 1, 2));
   return r;
 }
 try { S = limpia(JSON.parse(localStorage.getItem(KEY)) || {}); } catch { }
@@ -144,17 +143,6 @@ function rutina() {
 }
 const diasCon = () => new Set(S.hist.map(h => h.d));
 const semana = () => { const s = diasCon(), h = new Date(), l = mas(h, -((h.getDay() + 6) % 7)); return [0, 1, 2, 3, 4, 5, 6].filter(i => s.has(dia(mas(l, i)))).length; };
-// ================= tiempo en la app
-// va en su propia clave: así, con la app abierta en dos lados, el reloj no pisa tus canciones
-let US = null; const KU = 'zubs.uso', leeU = () => { try { const u = JSON.parse(localStorage.getItem(KU)); return u && u.d === dia() ? { d: u.d, s: num(u.s, 0, 0, 86400), ex: num(u.ex, 0, 0, 600) } : null; } catch { return null; } }, guardaU = () => { try { localStorage.setItem(KU, JSON.stringify(US)); } catch { } };
-const uso = () => { if (US?.d !== dia()) US = leeU() || { d: dia(), s: 0, ex: 0 }; return US; }, usoMin = () => Math.floor(uso().s / 60), pasado = () => S.tope && usoMin() >= S.tope + uso().ex;
-const FUERA = ['Anotá en papel tres cosas que se ven desde tu ventana. Sirven para una letra.', 'Poné un disco entero y escuchalo sin hacer otra cosa.', 'Salí a caminar diez minutos y tarareá lo que venga.', 'Cantale algo a alguien de tu casa.', 'Escuchá una canción que ames y contá con los dedos sus partes.', 'Lavá los platos cantando con la idea de hoy.', 'Escribí a mano cuatro líneas sobre un objeto de tu mesa.', 'Tomá agua, apagá la pantalla y dejá descansar la voz.'];
-function cierre() { // el día termina: qué hiciste y qué hacer lejos de la pantalla
-  const t = Math.round(S.hist.filter(h => h.d === dia()).reduce((s, h) => s + h.t, 0) / 60), c = S.canc.filter(x => x.ed === dia()).length, L = [S.hoy?.d === dia() && S.hoy.c && 'Terminaste la rutina', t && `Cantaste ${t} min`, S.cursod === dia() && 'Avanzaste en el curso', c && `Trabajaste en ${c === 1 ? 'una canción' : c + ' canciones'}`].filter(Boolean);
-  return `<header class="top"><div class="big">Listo</div><h1 class="lab">Llegaste a tu límite de hoy<i class="pt"></i></h1></header><section class="card"><p>Usaste ZubS ${usoMin()} min.${L.length ? ' Esto quedó hecho:' : ''}</p>${L.length ? `<ul class="ver">${L.map(x => `<li class="si">${x}</li>`).join('')}</ul>` : ''}</section>
-  <section class="card cla"><span class="lab">Sin el teléfono</span><p style="font-size:20px;margin-top:8px">${FUERA[new Date().getDate() % FUERA.length]}</p></section><div class="row cen"><button class="btn alt" data-a="cnue">Guardar una idea antes de irme</button><button class="link" data-a="masu">5 minutos más</button><button class="link" data-a="limite">Cambiar el límite</button></div>`;
-}
-
 // ================= dibujos
 // boca en matriz de puntos: L labio, M sombra, B brillo, D diente, O fondo, T lengua
 const MAPA = `...............LLL....LLL...............
@@ -226,7 +214,7 @@ function calK(c) { const [a, b] = ext(BY[c.e]), x = c.ini - a, n = c.fin - b - x
 function ir(t) { if (tab === 'libre') libreOff(); tab = t; pinta(); scrollTo(0, 0); }
 function pinta() {
   nav.innerHTML = Object.entries(TABS).map(([k, [n, i]]) => `<button data-a="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}><span>${ic(i)}</span>${n}</button>`).join('');
-  const fin = pasado() && tab !== 'pro'; app.innerHTML = fin ? cierre() : V[tab](); if (fin) return; if (tab === 'libre') libreIni(); document.querySelectorAll('canvas[data-an]').forEach(mini2); if (tab === 'cal') { const c = $('.chips.scroll'), b = c.querySelector('[aria-pressed=true]'); c.scrollLeft = b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2; }
+  app.innerHTML = V[tab](); if (tab === 'libre') libreIni(); document.querySelectorAll('canvas[data-an]').forEach(mini2); if (tab === 'cal') { const c = $('.chips.scroll'), b = c.querySelector('[aria-pressed=true]'); c.scrollLeft = b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2; }
 }
 const NOCHE = ['Todavía no', 'A medias', 'Sí'];
 function tarjetaIdea(r) { // la idea acompaña el día: rutina, un momento suelto y la pregunta de la noche
@@ -237,17 +225,17 @@ function tarjetaIdea(r) { // la idea acompaña el día: rutina, un momento suelt
 }
 const V = {
   hoy() {
-    const r = rutina(), q = r.l.filter(i => !r.f.includes(i)), et = ETAPAS[S.etapa], seg = q.reduce((s, i) => s + dura(X(i)) + 15, 0), con = diasCon(), hoy = new Date(), lun = mas(hoy, -((hoy.getDay() + 6) % 7)), k = S.rutinas.filter(x => x.et === S.etapa).length, n = semana(), g = rango(), um = usoMin();
+    const r = rutina(), q = r.l.filter(i => !r.f.includes(i)), et = ETAPAS[S.etapa], seg = q.reduce((s, i) => s + dura(X(i)) + 15, 0), con = diasCon(), hoy = new Date(), lun = mas(hoy, -((hoy.getDay() + 6) % 7)), k = S.rutinas.filter(x => x.et === S.etapa).length, n = semana(), g = rango();
     const N = 'Día ' + (S.rutinas.length + (r.c ? 0 : 1));
     const T = !S.rango ? ['Hola', 'Primero, tu voz', 'En un minuto encuentro tu nota más grave y tu más aguda. Con eso ajusto cada ejercicio a vos.', 'Medir mi voz', 'rango']
-      : r.c ? [N, 'Rutina de hoy hecha', 'Con esto alcanza por hoy. Si te quedan ganas, usalas en una canción tuya.', 'Componer algo', 'tab']
+      : r.c ? [N, 'Rutina de hoy hecha', 'Seguí con una canción tuya, un programa o una lección del curso.', 'Componer algo', 'tab']
       : [N, r.f.length ? `Te quedan ${minT(seg)}` : `Tu rutina de hoy, ${minT(seg)}`, r.f.length ? `Te faltan ${q.length} ${q.length === 1 ? 'paso' : 'pasos'}.` : `Toda gira en una idea: ${ideaHoy().t.toLowerCase()}.`, r.f.length ? 'Continuar' : 'Empezar', 'rutina'];
     return `<header class="top"><button class="round eng" data-a="tab" data-v="pro" aria-label="Ajustes y progreso">${ic('aju')}</button><div class="lab">${hoy.toLocaleDateString('es', { weekday: 'long' })}<br>${hoy.toLocaleDateString('es', { day: 'numeric', month: 'long' })}</div><div class="big">${T[0]}</div><h1 class="lab">${T[1]}<i class="pt"></i></h1></header>
     <section class="card">${BOCA}<p>${T[2]}</p><button class="btn wide" data-a="${T[4]}" data-v="comp">${T[3]}</button>${S.rango ? '' : '<div class="row" style="justify-content:center;margin-top:6px"><button class="link" data-a="manual">Ajustar mi voz a mano</button></div>'}</section>
+    ${ins ? '<section class="card cla"><h2>Llevala en tu teléfono</h2><p>Queda con su ícono, a pantalla completa y anda sin internet.</p><button class="btn wide neg" data-a="instala">Instalar ZubS</button></section>' : ''}
     ${S.rango ? tarjetaIdea(r) : ''}
     <div class="week">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x, i) => { const d = mas(lun, i), s = con.has(dia(d)); return `<div class="${s ? 'si' : ''} ${dia(d) === dia() ? 'hoy' : ''}"><i>${d.getDate()}</i>${x}</div>`; }).join('')}</div>
     <div class="dos"><button class="card cla" data-a="tab" data-v="pro"><span class="lab">Esta semana</span><span class="num">${n}</span>${n === 1 ? 'día cantado' : 'días cantados'}</button><button class="card" data-a="tab" data-v="pro"><span class="lab">Tu voz</span><span class="num">${S.rango ? g.hi - g.lo : '–'}</span>${S.rango ? `${nomO(g.lo)} a ${nomO(g.hi)}` : 'sin medir'}</button></div>
-    <section class="card tiem"><span class="lab">Hoy en la app</span><b>${um} min${S.tope ? ` de ${S.tope + uso().ex}` : ''}</b>${S.tope ? `<i style="--v:${Math.min(100, um / (S.tope + uso().ex) * 100)}%"></i>` : ''}<button class="link" data-a="limite">${S.tope ? 'Cambiar el límite' : 'Poner un límite'}</button></section>
     <section class="card"><h2 style="margin-bottom:4px">Nivel ${S.etapa + 1}: ${et.n}</h2><p class="soft">${k >= POR_ETAPA ? 'Completaste las rutinas de este nivel.' : `Rutina ${k + (r.c ? 0 : 1)} de ${POR_ETAPA}`}</p>
     ${k >= POR_ETAPA && S.etapa < ETAPAS.length - 1 ? `<p><button class="btn" data-a="sube">Pasar a ${ETAPAS[S.etapa + 1].n}</button></p>` : ''}
     ${r.f.length ? '' : `<div class="chips" role="group" aria-label="Duración">${[10, 15, 25].map(m => `<button data-a="mins" data-v="${m}" aria-pressed="${S.mins === m}">${m} min</button>`).join('')}</div>`}
@@ -302,7 +290,7 @@ const P = {
     <section class="card"><h2>Minutos, últimos 14 días</h2><div class="days">${D.map(x => `<div class="${x.m ? '' : 'no'}">${x.m >= 1 ? Math.round(x.m) : ''}<i style="--v:${x.m / mx * 75}%"></i>${x.d.getDate()}</div>`).join('')}</div></section>
     <section class="card"><h2>Puntaje por habilidad</h2>${sk.length ? sk.map(([n, a]) => `<div class="bar"><span>${n}</span><i style="--v:${avg(a)}%"></i><b>${Math.round(avg(a))}</b></div>`).join('') + '<p class="small soft">Promedio de tus últimos 6 intentos en cada una.</p>' : '<p class="soft">Aparece cuando termines tu primer ejercicio con micrófono.</p>'}${S.aire ? `<p>Tu «ssss» más largo: ${S.aire.toFixed(1)} segundos.</p>` : ''}</section>`;
   },
-  aju: () => `<section class="card" id="lim"><h2>Límite diario</h2><p>Cuando llegás, la app te muestra lo que hiciste y se cierra por hoy. No te corta en medio de un ejercicio.</p><div class="chips" role="group" aria-label="Límite diario">${[30, 45, 60, 90, 0].map(m => `<button data-a="tope" data-v="${m}" aria-pressed="${S.tope === m}">${m ? m + ' min' : 'Sin límite'}</button>`).join('')}</div><details style="margin-top:8px"><summary>Por qué ayuda poner uno</summary><div>${['olson', 'pieh'].map(k => { const f = MASFU[k]; return `<p><b>${f.c}.</b> ${f.r} <span class="soft">${f.l}</span> <a href="${f.u}" target="_blank" rel="noopener">Abrir</a></p>`; }).join('')}<p>Ninguno probó esta app. Si el teléfono te complica el sueño, el trabajo o los vínculos, hablarlo con un profesional ayuda más que cualquier límite.</p></div></details></section><section class="card"><h2>Nivel</h2><div class="chips">${ETAPAS.map((e, i) => `<button data-a="etapa" data-v="${i}" aria-pressed="${S.etapa === i}">${i + 1}. ${e.n}</button>`).join('')}</div></section>
+  aju: () => `<section class="card"><h2>Nivel</h2><div class="chips">${ETAPAS.map((e, i) => `<button data-a="etapa" data-v="${i}" aria-pressed="${S.etapa === i}">${i + 1}. ${e.n}</button>`).join('')}</div></section>
     <section class="card"><h2>Ajustes</h2><p id="tl">Sonido del ejemplo</p><div class="chips" role="group" aria-labelledby="tl" style="margin-bottom:16px"><button data-a="timbre" data-v="voz" aria-pressed="${S.timbre === 'voz'}">Voz sintética</button><button data-a="timbre" data-v="piano" aria-pressed="${S.timbre === 'piano'}">Piano</button></div><p id="gl">Guía</p><div class="chips" role="group" aria-labelledby="gl"><button data-a="guia" data-v="eco" aria-pressed="${S.guia === 'eco'}">Escucho y repito</button><button data-a="guia" data-v="junto" aria-pressed="${S.guia === 'junto'}">Suena conmigo</button></div>
     <p class="small soft" style="margin-top:8px">«Suena conmigo» solo con audífonos. Si no, el micrófono oye la guía y el puntaje sale falso.</p>
     <label for="vol">Volumen de la guía</label><input type="range" id="vol" min="0" max="1" step=".05" value="${S.vol}">
@@ -713,7 +701,6 @@ const A = {
   calva: v => { const c = calS(); rut = null; med = { K: calK(c), bpm: c.bpm }; va(c.e, v !== 'sin'); },
   sube: () => { S.etapa = Math.min(S.etapa + 1, ETAPAS.length - 1); if (!S.hoy?.c) S.hoy = null; save(); pinta(); scrollTo(0, 0); }, etapa: v => { S.etapa = +v; if (S.hoy && !S.hoy.f.length) S.hoy = null; save(); pinta(); }, guia: v => { S.guia = v; save(); pinta(); },
   velo: (v, b) => { $('#ca').playbackRate = +v; b.parentNode.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); }, atras: () => { const a = $('#ca'); a.currentTime = Math.max(0, a.currentTime - 5); },
-  tope: v => { S.tope = +v; uso().ex = 0; guardaU(); save(); repinta(); }, masu: () => { uso().ex = usoMin() - S.tope + 5; guardaU(); ir('hoy'); }, limite: () => { sub = 'aju'; ir('pro'); },
   borra: async (v, b) => { if (b.dataset.ok) { try { await idb('readwrite', o => o.delete(+v)); } catch { } lista(); } else { b.dataset.ok = 1; b.textContent = '¿Seguro? Borrar'; } },
   copia: async () => { const t = $('#copia'); t.value = JSON.stringify({ ...S, hoy: null }); try { await navigator.clipboard.writeText(t.value); $('#cmsg').textContent = 'Copiado. Pegalo en tus notas.'; } catch { t.select(); $('#cmsg').textContent = 'Mantené presionado el texto y copialo.'; } },
   pega: () => { try { const o = JSON.parse($('#copia').value); if (!Array.isArray(o.hist)) throw 0; S = limpia(o); save(); pinta(); $('#cmsg').textContent = 'Progreso restaurado.'; } catch { $('#cmsg').textContent = 'Ese texto no es una copia válida. Pegá acá la copia completa.'; } },
@@ -726,8 +713,10 @@ document.addEventListener('keydown', x => { if (x.key === 'Escape' && !full.hidd
 // ================= componer y curso
 const H = { $, esc, clamp, nom, nomO, dia, ic, idb, abre, sale, barra, full, NIVELES, audio, corte, sesion, micOn, micOff, micErr, oye, lienzo, callar, despierta, tocar, rango, save, ir, suma: (_, t) => { S.hist.push({ d: dia(), e: 'libre', s: null, t: Math.round(t) }); save(); }, get S() { return S; }, get ctx() { return ctx; }, get master() { return master; }, get stream() { return stream; }, set acc(v) { acc = v; }, set cierra(f) { cierra = f; } };
 const TL = Taller(H); Object.assign(A, TL.A);
-let tic = 0; setInterval(() => { if (document.hidden) return; const n = usoMin(), g = leeU(); if (g && g.s > uso().s) US = g; US.s += 5; if (++tic % 3 === 0) guardaU(); if (usoMin() !== n && full.hidden && (tab === 'hoy' || pasado()) && tab !== 'pro' && !stream && !app.querySelector('audio:not([hidden])')) repinta(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) guardaU(); });
+try { localStorage.removeItem('zubs.uso'); } catch { }
+// instalar desde Chrome en Android
+let ins = null; addEventListener('beforeinstallprompt', x => { x.preventDefault(); ins = x; if (tab === 'hoy' && full.hidden && !stream) repinta(); }); addEventListener('appinstalled', () => { ins = null; if (tab === 'hoy' && full.hidden) repinta(); });
+A.instala = async () => { const x = ins; if (!x) return; ins = null; x.prompt(); await x.userChoice.catch(() => { }); repinta(); };
 pinta();
 navigator.storage?.persist?.().catch(() => { });
 if ('serviceWorker' in navigator && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => { });
