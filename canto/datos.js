@@ -286,8 +286,8 @@ const EX = [
 ];
 EX.push({ id: 'mia', cat: 'cancion', tipo: 'mia', n: 'Tu canción favorita', reps: 1,
   para: 'Llevar lo que practicaste a la música que te gusta.',
-  como: ['Elegí un audio de tu teléfono, o cantá a capela.', 'Poné una sola meta. Por ejemplo: «no levanto los hombros».', 'Trabajá primero la parte difícil, lenta, y después cantala entera.'],
-  ojo: 'Usá audífonos para que el micrófono oiga solo tu voz. Acá no hay puntaje: te muestro la nota que cantás.' });
+  como: ['Elegí un audio de tu teléfono, o cantá a capela. La primera vez tarda un poco en prepararlo.', 'Poné una sola meta. Por ejemplo: «no levanto los hombros».', 'Trabajá primero la parte difícil, lenta, y después cantala entera.'],
+  ojo: 'Usá audífonos para que el micrófono oiga solo tu voz. Las notas de la canción aparecen en rojo y se pintan de blanco cuando las cantás.' });
 const BY = Object.fromEntries(EX.map(e => [e.id, e]));
 
 const ETAPAS = [
