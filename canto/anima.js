@@ -4,7 +4,7 @@ const Voz = (() => {
   let onda, octx, soplo;
   function lee(s, p = 'a') { // de una sílaba saca la vocal, el tipo de sonido y cómo empieza
     s = String(s ?? '').toLowerCase().normalize('NFD').replace(/[^a-z~]/g, '');
-    const v = (s.match(/[aeiou]/) || [])[0], tr = /^(brr|rrr)/.test(s) ? 'trino' : /^v+$/.test(s) ? 'zumba' : /^(m+|ng)$/.test(s) ? 'boca' : '';
+    const v = (s.match(/[aeiou]/) || [])[0], tr = /^(brr|rrr)/.test(s) ? 'trino' : /^[vz]+$/.test(s) ? 'zumba' : /^(m+|ng)$/.test(s) ? 'boca' : '';
     return { v: tr ? 'm' : v || p, tr, nasal: /^[mn]/.test(s) && !tr, aire: /^[js]/.test(s), golpe: /^[gdbtkpc]/.test(s), sigue: !s || s === '~' };
   }
   const hz = m => 440 * 2 ** ((m - 69) / 12);
