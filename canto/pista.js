@@ -34,7 +34,7 @@ const Pista = (() => {
   }
   // ---------- las notas que canta la voz: en cada instante busco la altura cuyos armónicos suman más en el centro,
   // sigo el camino más parejo entre instantes y lo redondeo a notas. Devuelve [[inicio, duración, midi], ...]
-  const LO = 40, PS = 5, NB = 44 * PS + 1, CAL = .38, ENT = 1, PEN = .035, AL = .06; // de Mi2 a Do6, en pasos de 20 cents
+  const LO = 40, PS = 5, NB = 44 * PS + 1, CAL = .38, ENT = 1, PEN = .035, AL = .06, BO = 1, LAR = 1, HUE = .5; // de Mi2 a Do6, en pasos de 20 cents
   function fuerza(sr, N) {
     const Q = [], K = Math.min(N / 2 - 2, Math.floor(4500 * N / sr)), k0 = Math.ceil(75 * N / sr);
     return {
@@ -91,10 +91,35 @@ const Pista = (() => {
   const delNombre = n => { const s = limpio(n.replace(/\.[a-z0-9]{2,4}$/i, '')).replace(/^\d{1,2}[\s.-]+(?=\D)/, '').replace(/\s+/g, ' ').trim(), p = s.split(/\s+[-–]\s+/); return p.length > 1 ? { ar: p[0], ti: p.slice(1).join(' ') } : { ar: '', ti: s }; };
   // texto común o con tiempos [mm:ss.cc]; un renglón vacío con tiempo es una pausa
   function lee(s) {
-    const of = +(s.match(/\[offset:\s*([+-]?\d+)/i)?.[1] || 0) / 1000, L = [], P = []; for (const x of s.replace(/\r\n?/g, '\n').split('\n')) { const T = [...x.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)], q = x.replace(/\[(\d|ti:|ar:|al:|by:|re:|ve:|au:|la:|id:|length:|offset:)[^\]]*\]/gi, '').replace(/<\d+:\d+[^>]*>/g, '').trim(); if (T.length) T.forEach(m => L.push({ t: Math.max(0, +m[1] * 60 + +m[2].replace(':', '.') - of), s: q })); else if (q) P.push({ s: q }); }
+    const of = +(s.match(/\[offset:\s*([+-]?\d+)/i)?.[1] || 0) / 1000, L = [], P = []; for (const x of s.replace(/\r\n?/g, '\n').split('\n')) { const T = [...x.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)], q = x.replace(/\[(\d|ti:|ar:|al:|by:|re:|ve:|au:|la:|id:|length:|offset:)[^\]]*\]/gi, '').replace(/<\d+:\d+[^>]*>/g, '').trim(); if (T.length) T.forEach(m => L.push({ t: Math.max(0, +m[1] * 60 + +m[2].replace(':', '.') - of), s: q })); else if (q && !/^\[[^\]]*\]$/.test(q)) P.push({ s: q }); }
     return L.length > 1 ? L.sort((a, b) => a.t - b.t) : P;
   }
+  // ---------- poner los tiempos solo, con las notas que encontré en el audio
+  const silabas = s => (s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[aeiouy]+/g) || []).length || 1;
+  function corre(L, N) { // la letra tiene los tiempos de otra versión: busco cuánto hay que correrla para que cada línea caiga donde entra la voz
+    const C = L.filter(x => x.s), fin = N.at(-1)[0] + N.at(-1)[1], n = Math.ceil(fin * 20) + 1, on = new Float32Array(n), vo = new Uint8Array(n), en = N.filter((k, i) => !i || k[0] - N[i - 1][0] - N[i - 1][1] > .2).map(k => k[0]);
+    for (const t of en) for (let i = -8; i <= 8; i++) { const j = Math.round(t * 20) + i; if (j >= 0 && j < n) on[j] = Math.max(on[j], Math.exp(-i * i / 18)); } for (const k of N) for (let j = Math.max(0, Math.round(k[0] * 20)); j < (k[0] + k[1]) * 20 && j < n; j++) vo[j] = 1;
+    const mira = d => { let p = 0; for (const x of C) { const j = Math.round((x.t + d) * 20); if (j < 0 || j >= n) { p -= .5; continue; } p += on[j]; for (let q = 4; q < 16; q += 3) p += (vo[j + q] || 0) * .1; for (let q = -10; q < -2; q += 3) p -= (vo[j + q] || 0) * .06; } return p / C.length; };
+    let a = { p: -9 }; const Q = []; for (let d = -90; d <= 90; d += .05) { const v = mira(d); Q.push([d, v]); if (v > a.p) a = { p: v, d }; } const b = Math.max(...Q.filter(x => Math.abs(x[0] - a.d) > 1).map(x => x[1])); return { d: a.d, p: a.p, m: a.p - b };
+  }
+  function reparte(L, N) { // letra sin tiempos: reparto las líneas entre las entradas de la voz, según cuántas sílabas tiene cada una
+    const n = L.length, J = N.length, G = N.map((k, i) => i ? Math.max(0, k[0] - N[i - 1][0] - N[i - 1][1]) : 2), ac = [0]; for (const k of N) ac.push(ac.at(-1) + k[1]); if (J < n || n < 2) return null;
+    const w = L.map(x => silabas(x.s)), ro = ac[J] / w.reduce((a, b) => a + b, 0), bo = j => Math.min(1.5, G[j]) * BO, C = Array.from({ length: n }, () => new Float32Array(J).fill(1e9)), B = Array.from({ length: n }, () => new Int32Array(J));
+    const largo = (i, v) => { const q = Math.log((v + .15) / (w[i] * ro + .15)); return q * q * LAR; };
+    for (let j = 0; j <= J - n; j++) C[0][j] = ac[j] * .15 - bo(j);
+    for (let i = 1; i < n; i++) for (let j = i; j <= J - n + i; j++) { let m = 1e9, q = 0; for (let k = j - 1, h = 0; k >= i - 1 && j - k < 90; k--) { const c = C[i - 1][k] + largo(i - 1, ac[j] - ac[k]) + h * HUE; if (c < m) { m = c; q = k; } h += Math.max(0, Math.min(3, G[k]) - .3); } C[i][j] = m - bo(j); B[i][j] = q; }
+    let j = n - 1, m = 1e9; for (let k = n - 1; k < J; k++) { const c = C[n - 1][k] + largo(n - 1, ac[J] - ac[k]); if (c < m) { m = c; j = k; } } if (m > 1e8) return null; const R = Array(n); for (let i = n - 1; i >= 0; i--) { R[i] = { t: Math.max(0, +(N[j][0] - .1).toFixed(2)), s: L[i].s }; j = B[i][j]; } return R;
+  }
   const conT = L => L?.length > 0 && L.every(x => x.t != null), linea = (L, t) => { let i = -1; while (i + 1 < L.length && L[i + 1].t <= t) i++; return i; };
+
+  function acomoda(r) { // pone los tiempos si faltan. Devuelve true si pudo
+    if (modo || busyV || !r.l?.length) return false;
+    if (r.sd && r.du) { if (conT(r.l) && Math.abs(r.sd - r.du) > 4) { r.sy = r.l; r.l = r.l.filter(x => x.s).map(x => ({ s: x.s })); } delete r.sd; } // busqué la letra antes de saber cuánto dura la canción
+    if (conT(r.l) || !(r.no?.length > 7)) return false; let L = null; const fin = r.du || r.no.at(-1)[0] + r.no.at(-1)[1] + 5;
+    if (conT(r.sy)) { const o = corre(r.sy, r.no); if (o.m > .1 && o.p > .5) L = r.sy.map(x => ({ t: +(x.t + o.d).toFixed(2), s: x.s })).filter(x => x.t >= 0 && x.t < fin); }
+    if (!(L?.length > 1)) L = reparte(r.l.filter(x => x.s), r.no); if (!L) return false; r.l = L; r.au = 1; return true;
+  }
+  const parecida = (a, b) => { const P = new Set(b.flatMap(x => llano(x.s).split(' '))), Q = a.flatMap(x => llano(x.s).split(' ')).filter(Boolean); return Q.filter(x => P.has(x)).length >= Q.length * .6; };
 
   // ---------- pantalla
   let R = null, vl = false, av2 = '', job = 0, raf = 0, modo = '', mk = 0, cual = 'o', V = new Map(), cand = [], ci = 0, av = '', al = '', busy = false; const $$ = s => { const f = document.getElementById('full'); return (!f.hidden && f.querySelector(s)) || document.querySelector(s); }, guarda = async () => { if (R) try { await H.idb('readwrite', o => o.put({ ...R, l: R.v || R.l, v: undefined }), 'song'); } catch { av = 'No hay espacio para guardarla: vas a tener que elegirla de nuevo.'; estado(); } };
@@ -105,13 +130,13 @@ const Pista = (() => {
   function estado() { boton(); const e = $$('#kst'); if (e) { e.textContent = av; e.hidden = !av; } const g = $$('#kle'); if (g) { g.textContent = al; g.hidden = !al; } }
   function letra() {
     const e = $$('#kar'); boton(); if (!e || !R) return; cancelAnimationFrame(raf); const L = R.l || [], T = conT(L), x = $$('#kex'), au1 = $$('#ca'); x.innerHTML = ''; if (au1) { au1.hidden = !(modo === 'marca' || (!modo && L.length && (!T || vl))); if (au1.hidden) au1.pause(); }
-    if (!modo && T && !vl) { e.innerHTML = `<div class="kbox kno"><p>La letra está lista.</p><button class="link" data-a="kver">Revisarla</button></div>`; return; }
+    if (!modo && T && !vl) { e.innerHTML = `<div class="kbox kno"><p>${R.au ? 'La letra está lista. Los tiempos los puse escuchando la canción, así que alguna línea puede ir corrida.' : 'La letra está lista.'}</p><button class="link" data-a="kver">Revisarla</button></div>`; return; }
     if (modo === 'edita') { e.innerHTML = `<label class="lab" for="ktx">Letra, un renglón por línea</label><textarea id="ktx" rows="9" placeholder="Pegá la letra acá. Si trae tiempos, como [00:12.50], también los uso.">${E(L.map(x => T ? `[${String(Math.floor(x.t / 60)).padStart(2, '0')}:${(x.t % 60).toFixed(2).padStart(5, '0')}] ${x.s}` : x.s).join('\n'))}</textarea><div class="row" style="margin-top:10px"><button class="btn" data-a="kguarda">Guardar</button><button class="link" data-a="kcierra">Cancelar</button></div>`; return; }
     if (modo === 'busca') { e.innerHTML = `<label class="lab" for="kq">Canción y artista</label><input id="kq" type="text" value="${E(porDefecto())}" autocomplete="off"><p class="small soft" style="margin:8px 0">Esto sale del teléfono: le mando solo ese texto a LRCLIB, una base pública de letras. Tu audio y tu voz no se mandan. Como cualquier página, ese sitio también ve tu conexión y la dirección de esta app. Las próximas canciones las busco sin preguntarte.</p><div class="row"><button class="btn" data-a="kbusca" ${busy ? 'disabled' : ''}>${busy ? 'Buscando' : 'Buscar'}</button><button class="link" data-a="kcierra">Cancelar</button></div>`; return; }
     if (modo === 'marca') { e.innerHTML = `<div class="kmar"><span class="lab">Línea ${Math.min(mk + 1, L.length)} de ${L.length}</span><p class="kan">${mk ? E(L[mk - 1].s) : ''}</p><p class="kah">${mk < L.length ? E(L[mk].s) : 'Terminaste'}</p><p class="kan">${E(L[mk + 1]?.s || '')}</p></div><button class="btn wide" data-a="ktap" style="min-height:84px">Acá empieza esta línea</button><div class="row" style="justify-content:center"><button class="link" data-a="kdes" ${mk ? '' : 'disabled'}>Deshacer</button><button class="link" data-a="kcierra">Cancelar</button></div>`; return; }
     if (!L.length) { e.innerHTML = `<div class="kbox kno"><p>Falta la letra. También podés cantar sin ella.</p><div class="row" style="justify-content:center"><button class="btn" data-a="kir" data-v="busca">Buscarla</button><button class="btn alt" data-a="kir" data-v="edita">Pegarla</button></div></div>`; return; }
-    e.innerHTML = `${T ? '<p id="kcu" class="kcu" aria-hidden="true">&nbsp;</p>' : ''}<div class="kbox${T ? '' : ' klib'}" id="kbox" tabindex="0" role="region" aria-label="Letra">${L.map((x, i) => T ? `<button class="kl" data-a="kva" data-v="${i}">${E(x.s) || '♪'}</button>` : `<p class="kl">${E(x.s)}</p>`).join('')}</div>`; x.innerHTML = `${T ? `<div class="chips" role="group" aria-label="Correr la letra"><button data-a="kof" data-v="-0.3">Letra antes</button><button data-a="kof" data-v="0.3">Letra después</button></div>` : `<p class="foco">Todavía no sabe cuándo entra cada línea. Escuchá la canción una vez y tocá en cada comienzo.</p><button class="btn wide alt" data-a="kir" data-v="marca">Marcar los tiempos</button>`}
-    <div class="row">${T ? '<button class="link" data-a="kver">Ocultar</button>' : ''}${cand.length > 1 ? `<button class="link" data-a="kotra">No es esta letra</button>` : ''}<button class="link" data-a="kir" data-v="edita">Editar letra</button><button class="link" data-a="kir" data-v="busca">Buscar otra</button></div>`;
+    e.innerHTML = `${T ? '<p id="kcu" class="kcu" aria-hidden="true">&nbsp;</p>' : ''}<div class="kbox${T ? '' : ' klib'}" id="kbox" tabindex="0" role="region" aria-label="Letra">${L.map((x, i) => T ? `<button class="kl" data-a="kva" data-v="${i}">${E(x.s) || '♪'}</button>` : `<p class="kl">${E(x.s)}</p>`).join('')}</div>`; x.innerHTML = `${T ? `<div class="chips" role="group" aria-label="Correr la letra"><button data-a="kof" data-v="-0.3">Letra antes</button><button data-a="kof" data-v="0.3">Letra después</button></div>` : busyV ? '<p class="foco">Los tiempos se ponen solos cuando termine de preparar la canción.</p>' : `<p class="foco">No pude poner los tiempos solo. Escuchá la canción una vez y tocá en cada comienzo.</p><button class="btn wide alt" data-a="kir" data-v="marca">Marcar los tiempos</button>`}
+    <div class="row">${T ? '<button class="link" data-a="kver">Ocultar</button><button class="link" data-a="kir" data-v="marca">Marcar a mano</button>' : ''}${cand.length > 1 ? `<button class="link" data-a="kotra">No es esta letra</button>` : ''}<button class="link" data-a="kir" data-v="edita">Editar letra</button><button class="link" data-a="kir" data-v="busca">Buscar otra</button></div>`;
     if (T) sigue();
   }
   function sigue() {
@@ -122,7 +147,7 @@ const Pista = (() => {
   }
   const pintaTodo = () => { voz(); estado(); letra(); };
   function fuente(v, sigueT = true) { const a = $$('#ca'); if (!a || !R) return; const t = a.currentTime, son = !a.paused, ve = a.playbackRate; cual = v === 'k' && R.k ? 'k' : 'o'; H.pone(cual === 'k' ? R.k : R.b); a.defaultPlaybackRate = a.playbackRate = ve; if (sigueT) a.addEventListener('loadedmetadata', () => { a.currentTime = Math.min(t, a.duration || t); if (son) a.play().catch(() => { }); }, { once: true }); voz(); }
-  function abre(r, recien) { const nueva = R?.b !== r.b; R = r; if (!r.ti) Object.assign(r, delNombre(r.n)); r.ti = limpio(r.ti) || r.ti; r.ar = limpio(r.ar); if (r.v) { r.l = r.v; delete r.v; } if (nueva) { cand = []; av = al = ''; vl = false; } modo = ''; V = new Map(); cual = R.k ? 'k' : 'o'; H.pone(cual === 'k' ? R.k : R.b); pintaTodo(); if ((!R.no || (!R.k && !R.km)) && !busyV) procesa(); if (!recien && nueva && !r.l?.length && permiso()) busca(porDefecto(), true); }
+  function abre(r, recien) { const nueva = R?.b !== r.b; R = r; if (!r.ti) Object.assign(r, delNombre(r.n)); r.ti = limpio(r.ti) || r.ti; r.ar = limpio(r.ar); if (r.v) { r.l = r.v; delete r.v; } if (nueva) { cand = []; av = al = ''; vl = false; } modo = ''; V = new Map(); cual = R.k ? 'k' : 'o'; H.pone(cual === 'k' ? R.k : R.b); pintaTodo(); if ((!R.no || (!R.k && !R.km)) && !busyV) procesa(); if (!recien && nueva && !conT(r.l) && permiso()) busca(porDefecto(), true); else if (acomoda(r)) { guarda(); letra(); } }
   const porDefecto = () => [pelado(R.ti), pelado(R.ar)].filter(Boolean).join(' ');
   let busyV = false;
   async function procesa() {
@@ -133,21 +158,21 @@ const Pista = (() => {
       const iz = b.getChannelData(0), o = await sinVoz(iz, b.numberOfChannels > 1 ? b.getChannelData(1) : iz, b.sampleRate, p => { if (j === job) { av2 = `Preparando, ${Math.round(p * 100)} %`; boton(); } }, () => j === job); if (!o || j !== job) return;
       r.no = o.no; const hay = o.no.length > 7, no = hay ? 'Las notas las saco del audio, así que alguna puede estar mal.' : 'No encontré una melodía clara. Vas a ver tu voz, sin notas para seguir.';
       if (o.mono) { r.km = 1; di('Los dos lados suenan iguales, así que no puedo sacarle la voz' + (hay ? ' y las notas pueden salir peor' : '') + '. Probá con una versión estéreo.'); } else { r.k ||= new Blob([o.b], { type: 'audio/wav' }); di('Puede quedar un poco de eco de la voz. ' + no); if (R === r) fuente('k'); }
-    } catch { r.km = 1; r.no ||= []; di('No pude preparar este archivo. Igual podés cantarle encima.'); } finally { if (j === job) { busyV = false; boton(); await guarda(); voz(); } }
+    } catch { r.km = 1; r.no ||= []; di('No pude preparar este archivo. Igual podés cantarle encima.'); } finally { if (j === job) { busyV = false; boton(); if (R === r) { acomoda(r); if (!modo) letra(); } await guarda(); voz(); } }
   }
   async function elige(f) {
     job++; busyV = false; av2 = ''; const e = await etiquetas(f), n = delNombre(f.name), r = { id: 'fav', n: f.name, b: f, ti: e.ti || n.ti, ar: e.ar || (e.ti ? '' : n.ar), l: e.s || (e.l ? lee(e.l) : null) }; abre(r, true); await guarda();
     if (!conT(r.l) && permiso()) { const q = porDefecto(), a = $$('#ca'); if (a && !(a.duration > 0)) await new Promise(k => { a.addEventListener('loadedmetadata', k, { once: true }); setTimeout(k, 4000); }); if (R === r) busca(q, true); }
   }
-  const pon = (r, c) => { const cerca = c.syncedLyrics && (!r.du || !c.duration || Math.abs(c.duration - r.du) <= 4); r.l = lee(cerca ? c.syncedLyrics : c.plainLyrics || c.syncedLyrics.replace(/\[\d+:[\d.:]+\]/g, '')); al = `Letra: «${c.trackName}», de ${c.artistName}.${cerca ? '' : ' Es de otra versión, así que hay que marcar los tiempos.'}`; modo = ''; };
+  const pon = (r, c) => { const cerca = c.syncedLyrics && (!r.du || !c.duration || Math.abs(c.duration - r.du) <= 4); delete r.au; r.sd = r.du ? 0 : c.duration; r.sy = !cerca && c.syncedLyrics ? lee(c.syncedLyrics) : null; r.l = lee(cerca ? c.syncedLyrics : c.plainLyrics || c.syncedLyrics.replace(/\[\d+:[\d.:]+\]/g, '')); al = `Letra: «${c.trackName}», de ${c.artistName}.`; modo = ''; };
   async function busca(q, solo) {
     const r = R; if (!q.trim() || busy) return; busy = true; const a = $$('#ca'); if (a?.duration > 0 && isFinite(a.duration)) r.du = a.duration; letra(); const ab = new AbortController(), to = setTimeout(() => ab.abort(), 15000);
     try { const pide = async o => { const x = await fetch('https://lrclib.net/api/search?' + new URLSearchParams(o), { signal: ab.signal }); if (!x.ok) throw 0; return x.json(); };
       const d = c => r.du && c.duration ? Math.abs(c.duration - r.du) : 5, bien = c => c.syncedLyrics && d(c) <= 4, propia = q.trim() !== porDefecto(), ti = llano(r.ti), ar = llano(r.ar), va = c => { const t = llano(c.trackName), n = llano(c.artistName); return t.includes(ti) && (!ar || n.includes(ar) || ar.includes(n) || t.includes(ar)); };
       const Q = [{ q: q.trim() }]; if (!propia) { if (r.ar) Q.push({ track_name: pelado(r.ti), artist_name: pelado(r.ar) }); if (r.ti !== pelado(r.ti)) Q.push({ q: [r.ti, r.ar].filter(Boolean).join(' ') }); Q.push({ q: pelado(r.ti) }); } // de la más precisa a la más amplia, hasta dar con una que dure lo mismo
       const L = [], ya = new Set(); for (const o of Q) { let j; try { j = await pide(o); } catch (x) { if (L.length) break; throw x; } if (R !== r) return; for (const c of j) if (!ya.has(c.id) && !c.instrumental && (c.syncedLyrics || c.plainLyrics) && (propia || va(c))) { ya.add(c.id); L.push(c); } if (L.some(bien)) break; }
-      const p = c => (bien(c) ? 0 : 1000) + d(c); cand = L.sort((x, y) => p(x) - p(y)).slice(0, 8); ci = 0; if (solo && r.l?.length && !(cand[0]?.syncedLyrics && d(cand[0]) <= 4)) { cand = []; return; } try { localStorage.setItem('entona.letra', '1'); } catch { } if (cand.length) { pon(r, cand[0]); await guarda(); } else al = 'No la encontré. Probá con otro título o pegala a mano.'; }
-    catch { if (R === r) al = solo ? 'No pude buscar la letra. Fijate si tenés internet.' : 'No pude conectarme. Fijate si tenés internet, o pegá la letra a mano.'; } finally { clearTimeout(to); busy = false; if (R === r) { estado(); letra(); } }
+      const p = c => (bien(c) ? 0 : c.syncedLyrics ? 500 : 1000) + d(c); cand = L.sort((x, y) => p(x) - p(y)).slice(0, 8); ci = 0; if (solo && r.l?.length && !(cand[0]?.syncedLyrics && parecida(r.l, lee(cand[0].syncedLyrics)))) { cand = []; return; } try { localStorage.setItem('entona.letra', '1'); } catch { } if (cand.length) { pon(r, cand[0]); await guarda(); } else al = 'No la encontré. Probá con otro título o pegala a mano.'; }
+    catch { if (R === r) al = solo ? 'No pude buscar la letra. Fijate si tenés internet.' : 'No pude conectarme. Fijate si tenés internet, o pegá la letra a mano.'; } finally { clearTimeout(to); busy = false; if (R === r) { if (acomoda(r)) guarda(); estado(); letra(); } }
   }
   // ---------- la pantalla de cantar: notas en rojo que se pintan de blanco cuando las cantás
   function utiles(N, L) { // con la letra a tiempo, saco lo que suena antes de la voz y en las pausas
@@ -207,12 +232,12 @@ const Pista = (() => {
   }
   const au = () => $$('#kca') || $$('#ca'), A = {
     kver: () => { vl = !vl; letra(); },
-    kvoz: v => fuente(v), kir: v => { modo = v; if (v === 'marca') { mk = 0; R.v = R.l; R.l = R.l.filter(x => x.s).map(x => ({ s: x.s })); const a = au(); a.currentTime = 0; a.play().catch(() => { }); } letra(); },
-    kcierra: () => { if (modo === 'marca') { R.l = R.v; delete R.v; au().pause(); } modo = ''; letra(); }, kguarda: () => { R.l = lee($$('#ktx').value); cand = []; modo = ''; guarda(); letra(); }, kbusca: () => busca($$('#kq').value),
-    ktap: () => { if (mk >= R.l.length) return; R.l[mk].t = Math.max(mk ? R.l[mk - 1].t + .05 : 0, au().currentTime - .15 * au().playbackRate); mk++; if (mk === R.l.length) { delete R.v; modo = ''; au().pause(); al = 'Quedó marcada. Si va corrida, ajustala con los botones.'; estado(); guarda(); } letra(); },
-    kdes: () => { if (mk) { mk--; const a = au(); a.currentTime = Math.max(0, R.l[mk].t - 3); delete R.l[mk].t; letra(); } }, kva: i => { au().currentTime = R.l[+i].t + .01; }, kof: v => { R.l.forEach(x => x.t = Math.max(0, x.t + +v)); guarda(); }, kotra: () => { ci = (ci + 1) % cand.length; pon(R, cand[ci]); guarda(); estado(); letra(); },
+    kvoz: v => fuente(v), kir: v => { modo = v; if (v === 'marca') { mk = 0; R.v = R.l; R.l = R.l.filter(x => x.s).map(x => ({ s: x.s })); fuente('o', false); const a = au(); a.currentTime = 0; a.play().catch(() => { }); } letra(); },
+    kcierra: () => { if (modo === 'marca') { R.l = R.v; delete R.v; au().pause(); } modo = ''; acomoda(R); letra(); }, kguarda: () => { const x = lee($$('#ktx').value); delete R.sd; if (!conT(x)) { delete R.au; R.sy = null; } R.l = x; cand = []; modo = ''; acomoda(R); guarda(); letra(); }, kbusca: () => busca($$('#kq').value),
+    ktap: () => { if (mk >= R.l.length) return; R.l[mk].t = Math.max(mk ? R.l[mk - 1].t + .05 : 0, au().currentTime - .15 * au().playbackRate); mk++; if (mk === R.l.length) { delete R.v; delete R.au; modo = ''; au().pause(); al = 'Quedó marcada. Si va corrida, ajustala con los botones.'; estado(); guarda(); } letra(); },
+    kdes: () => { if (mk) { mk--; const a = au(); a.currentTime = Math.max(0, R.l[mk].t - 3); delete R.l[mk].t; letra(); } }, kva: i => { au().currentTime = R.l[+i].t + .01; }, kof: v => { R.l.forEach(x => x.t = Math.max(0, x.t + +v)); guarda(); }, kotra: () => { ci = (ci + 1) % cand.length; pon(R, cand[ci]); acomoda(R); guarda(); estado(); letra(); },
   };
   // con el micrófono abierto: en qué líneas cantaste
   const oyeR = m => { const a = au(); if (!a || a.paused || !conT(R?.l)) return; const i = linea(R.l, a.currentTime); if (i < 0 || !R.l[i].s) return; V.set(i, (V.get(i) || 0) + (m == null ? 0 : 1)); }, cuenta = () => { const T = [...V.values()]; return T.length > 1 ? `Cantaste en ${T.filter(x => x > 7).length} de las ${T.length} líneas que sonaron. ` : ''; };
-  return { caja, abre, elige, escena, oye: oyeR, cuenta, utiles, A, sinVoz, fuerza, lee, etiquetas, delNombre, get r() { return R; }, conecta: h => H = h };
+  return { caja, abre, elige, escena, oye: oyeR, cuenta, utiles, corre, reparte, A, sinVoz, fuerza, lee, etiquetas, delNombre, get r() { return R; }, conecta: h => H = h };
 })();

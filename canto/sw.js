@@ -1,5 +1,5 @@
 // Primero la red (para recibir mejoras), y si no hay internet, la copia guardada.
-const C = 'zubs-7', SND = 'zubs-son-1'; // los instrumentos van aparte: pesan 4 MB y no cambian
+const C = 'zubs-8', SND = 'zubs-son-1'; // los instrumentos van aparte: pesan 4 MB y no cambian
 const F = ['./', 'index.html', 'estilo.css', 'pitch.js', 'sonido.js', 'datos.js', 'programas.js', 'rutinas.js', 'anima.js', 'cuerpo.js', 'dibujos.js', 'fuerza.js', 'componer.js', 'curso.js', 'taller.js', 'oido.js', 'escucha.js', 'pista.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^(entona|zubs)-/.test(x) && x !== C && x !== SND).map(x => caches.delete(x)))).then(() => self.clients.claim())));
