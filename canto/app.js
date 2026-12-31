@@ -83,11 +83,12 @@ async function micOn() {
   sesion('play-and-record');
   stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   ana = ctx.createAnalyser(); ana.fftSize = ctx.sampleRate > 60000 ? 4096 : 2048; buf = new Float32Array(ana.fftSize);
-  src = ctx.createMediaStreamSource(stream); src.connect(ana); Sonido.seco = true; return true;
+  src = ctx.createMediaStreamSource(stream); let q = src; for (const Q of [.541, 1.307]) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 75; f.Q.value = 20 * Math.log10(Q); q.connect(f); q = f; } q.connect(ana); /* saca el retumbe y el aire que le pega al micrófono */ Sonido.seco = true; return true;
 }
 function micOff() { stream?.getTracks().forEach(t => t.stop()); src?.disconnect(); stream = ana = src = null; Sonido.seco = false; sesion('playback'); }
 const corte = () => { const w = Math.round(ctx.sampleRate * .015), h = w / 3 | 0; let m = 1; for (let i = buf.length - w; i >= 0; i -= h) { let s = 0; for (let j = i; j < i + w; j++) s += buf[j] * buf[j]; m = Math.min(m, s / w); } return Math.sqrt(m); }; // el instante más callado: separa «ta-ta»
-const oye = () => { if (!ana) return { midi: null, rms: 0 }; ana.getFloatTimeDomainData(buf); return Pitch.detect(buf, ctx.sampleRate); };
+const FINO = { gate: .0015, lim: .4, mar: .22 }, cerrado = e => e.cat === 'calor' && /^(brr|rr|mm|vv|zz|ng|uu)/.test(e.syl); // sorbete, brrr y otros sonidos cerrados: salen tapados o cortados y piden más oído
+const oye = fino => { if (!ana) return { midi: null, rms: 0 }; const n = (ctx.sampleRate > 60000 ? 4096 : 2048) * (fino ? 2 : 1); if (ana.fftSize !== n) { ana.fftSize = n; buf = new Float32Array(n); } ana.getFloatTimeDomainData(buf); return Pitch.detect(buf, ctx.sampleRate, fino ? FINO : undefined); };
 const micErr = e => e?.name === 'NotFoundError' ? 'No encuentro un micrófono en este dispositivo.'
   : e?.name === 'NotAllowedError' ? 'El micrófono está bloqueado. Dale permiso en los ajustes del navegador para esta página y volvé a intentar. Dentro de la app de Claude no está disponible: abrí la página en Chrome o Safari.'
   : 'No pude abrir el micrófono. Cerrá otras apps que lo estén usando y volvé a intentar.';
@@ -490,7 +491,7 @@ function canta(e, mic, op) {
     raf = requestAnimationFrame(cuadro); if (pausa || ctx.state !== 'running') return;
     const now = ctx.currentTime; while (rep < N && t < now + (ram ? .5 : 1.2)) { if (ram && rep) escalon(); agrega(); }
     if (mic && now - ult > .022) {
-      ult = now; const o = oye(), tv = now - lat(), x = ev.find(k => k.q === 'y' && tv >= k.t && tv < k.t + k.d); let m = o.midi;
+      ult = now; const o = oye(cerrado(E(Math.max(0, rep - 1)))), tv = now - lat(), x = ev.find(k => k.q === 'y' && tv >= k.t && tv < k.t + k.d); let m = o.midi;
       if (o.midi == null) { mudo ||= tv; son = 0; } else if (++son === 2) { if (!ent.length || (mudo && tv - mudo > .06)) ent.push(tv - .022); mudo = 0; } if (m != null) { suave.push(m); if (suave.length > 3) suave.shift(); m = median(suave); } else suave = [];
       if (x) { const u = (tv - x.t) / x.d, obj = x.a + (x.b - x.a) * u, dentro = tv - x.t > Math.min(.18, x.d * .28) && x.t + x.d - tv > Math.min(.08, x.d * .12); if (dentro) x.tot++; if (E(x.rep).aire) x.w.push([tv, m == null ? 0 : o.rms]); if (m != null) { if (dentro) { x.v++; x.f.push(m - obj); x.h.push(tv); x.g.push(o.midi - obj); } const er = m - obj, oc = Math.abs(er) > 8 ? Math.round(er / 12) * 12 : 0; m -= oc; vivo = { er: m - obj, tol: E(x.rep).tol || .5 }; } else vivo = null; if (x.r) vivo = null; } else vivo = null;
       const ocu = x && oc(x.rep); tr.push({ oc: ocu, t: tv, m, r: o.rms, ok: vivo && m != null ? Math.abs(vivo.er) <= vivo.tol * .6 : null, y: !!x && !x.r }); if (tr.length > 1500) tr.splice(0, 300);
@@ -526,8 +527,8 @@ function canta(e, mic, op) {
   }
   function nota(L) { // puntaje de un grupo de notas; tolera cantar una octava aparte. Lo rasposo no cuenta
     L = L.filter(k => !k.r);    const er = L.flatMap(k => k.f), oc = Math.round(median(er) / 12) * 12; let p = 0, n = 0, v = 0;
-    for (const k of L) { const tol = E(k.rep).tol || .5; n += k.tot; v += k.v; for (const f of k.f) { const a = Math.abs(f - oc); p += a <= tol * .5 ? 1 : a <= tol ? .7 : a <= tol * 1.6 ? .3 : 0; } }
-    return { s: n ? Math.round(100 * Math.min(1, p / (n * .9))) : 0, med: median(er) - oc, voz: n ? v / n : 0, oc };
+    for (const k of L) { const tol = E(k.rep).tol || .5; n += cerrado(E(k.rep)) ? Math.max(k.v, k.tot * .6) : k.tot; v += k.v; for (const f of k.f) { const a = Math.abs(f - oc); p += a <= tol * .5 ? 1 : a <= tol ? .7 : a <= tol * 1.6 ? .3 : 0; } }
+    return { s: n ? Math.round(100 * Math.min(1, p / (n * .9))) : 0, med: median(er) - oc, voz: n ? v / L.reduce((s, k) => s + k.tot, 0) : 0, oc };
   }
   function termina() {
     cancelAnimationFrame(raf); const Yo = ev.filter(k => k.q === 'y'), seg = ctx.currentTime - t0; if (!mic) return fin(e, null, seg, `<h1>Hecho</h1><p style="margin-top:12px">Sin micrófono no hay puntaje, pero la práctica cuenta.</p>`);
